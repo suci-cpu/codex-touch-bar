@@ -4,6 +4,10 @@
 
 [English](README.md) · [安装](docs/INSTALLATION.md) · [使用说明](docs/USAGE.md) · [版本下载](https://github.com/suci-cpu/codex-touch-bar/releases)
 
+[![实体 Touch Bar 上的 Codex 额度、六张会话卡，以及亮度和音量按钮](docs/assets/codex-touch-bar.png)](docs/assets/codex-touch-bar.png)
+
+*MacBook Pro 实体 Touch Bar 截图，使用示例额度和会话。点图可查看原尺寸。*
+
 ## 功能
 
 - 左侧显示账号提供的额度窗口和重置时间。

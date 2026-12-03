@@ -4,6 +4,10 @@ A native macOS monitor for Codex sessions on MacBook Pro models with a physical 
 
 [简体中文](README.zh-CN.md) · [Install](docs/INSTALLATION.md) · [Usage](docs/USAGE.md) · [Releases](https://github.com/suci-cpu/codex-touch-bar/releases)
 
+[![Physical Touch Bar showing Codex quota, six session cards, and brightness and volume controls](docs/assets/codex-touch-bar.png)](docs/assets/codex-touch-bar.png)
+
+*Captured on a MacBook Pro Touch Bar with example quota and sessions. Select the image to see it at full size.*
+
 ## What it does
 
 - Shows available quota windows and reset times at the left edge.
