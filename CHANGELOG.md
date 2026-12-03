@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Brightness and volume buttons open an inline slider on the full-width Touch Bar.
+
 ### Changed
 
 - Open a full-width Touch Bar with Codex quota and task cards on the left and

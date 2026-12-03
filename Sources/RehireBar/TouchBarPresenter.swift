@@ -21,6 +21,7 @@ enum TouchBarLayout {
     static let brightnessIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.brightness")
     static let volumeIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.volume")
     static let systemControlWidth: CGFloat = 48
+    static let systemSliderWidth: CGFloat = 220
     static let rateWidth: CGFloat = 145
     static let sessionMinimumWidth: CGFloat = 188
     // A scrubber slot includes 8pt of horizontal card chrome, leaving a
@@ -40,12 +41,18 @@ enum TouchBarLayout {
     )
     static let mainItemIdentifiers = metricItemIdentifiers(primaryAvailable: true)
 
-    static func trailingItems(fullWidth: Bool) -> [NSTouchBarItem.Identifier] {
-        fullWidth ? [.flexibleSpace, brightnessIdentifier, volumeIdentifier] : [.otherItemsProxy]
+    static func trailingItems(
+        fullWidth: Bool, systemSlider: NSTouchBarItem.Identifier? = nil
+    ) -> [NSTouchBarItem.Identifier] {
+        guard fullWidth else { return [.otherItemsProxy] }
+        var identifiers: [NSTouchBarItem.Identifier] = [.flexibleSpace]
+        if let systemSlider { identifiers.append(systemSlider) }
+        return identifiers + [brightnessIdentifier, volumeIdentifier]
     }
 
     static func metricItemIdentifiers(
-        primaryAvailable: Bool, fullWidth: Bool = false
+        primaryAvailable: Bool, fullWidth: Bool = false,
+        systemSlider: NSTouchBarItem.Identifier? = nil
     ) -> [NSTouchBarItem.Identifier] {
         var identifiers: [NSTouchBarItem.Identifier] = []
         if primaryAvailable { identifiers.append(primaryIdentifier) }
@@ -53,18 +60,20 @@ enum TouchBarLayout {
         // Session cards own their model/effort information. The scrubber receives
         // the largest safe width and yields lower-value quota items when necessary.
         identifiers.append(sessionIdentifier)
-        return identifiers + trailingItems(fullWidth: fullWidth)
+        return identifiers + trailingItems(fullWidth: fullWidth, systemSlider: systemSlider)
     }
 
     static func sessionWidth(
         primaryAvailable: Bool,
         geometry: TouchBarGeometry = .compactBaseline,
-        fullWidth: Bool = false
+        fullWidth: Bool = false,
+        showsSystemSlider: Bool = false
     ) -> CGFloat {
         if fullWidth {
             let quotaWidth = rateWidth * (primaryAvailable ? 2 : 1)
             // Leave room for AppKit's item gaps, margins, and flexible space.
-            return max(sessionMinimumWidth, geometry.screenWidth - quotaWidth - 2 * systemControlWidth - 44)
+            let sliderWidth = showsSystemSlider ? systemSliderWidth : 0
+            return max(sessionMinimumWidth, geometry.screenWidth - quotaWidth - 2 * systemControlWidth - sliderWidth - 44)
         }
         let physicalWidthDelta = geometry.screenWidth
             - TouchBarGeometry.compactBaseline.screenWidth
@@ -348,6 +357,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private var rateViews: [NSTouchBarItem.Identifier: RateMetricView] = [:]
     private var sessionScrubber: SessionScrubberView?
     private var textWidthConstraints: [NSTouchBarItem.Identifier: NSLayoutConstraint] = [:]
+    private var activeSystemLevel: SystemLevel?
+    private var systemSliderItems: [SystemLevel: SystemLevelSliderItem] = [:]
     private var approval: ConversationApproval?
     private var approvalAction: ((ConversationApprovalAction) -> Void)?
     private var approvalButtons: [String: NSButton] = [:]
@@ -377,10 +388,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         self.approval = approval
         approvalLabel?.stringValue = approval.question
         approvalAction = action
-        touchBar.defaultItemIdentifiers = [
-            Self.approvalQuestion, Self.approvalApprove, Self.approvalReject,
-            Self.approvalChanges,
-        ] + TouchBarLayout.trailingItems(fullWidth: fullWidth)
+        updateMetricComposition()
     }
 
     private func approvalTitle(for action: ConversationApprovalAction) -> String {
@@ -515,19 +523,14 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         makeItemForIdentifier identifier: NSTouchBarItem.Identifier
     ) -> NSTouchBarItem? {
         if identifier == .otherItemsProxy { return nil }
-        if identifier == TouchBarLayout.brightnessIdentifier {
-            let display = DisplayBrightness()
-            return SystemLevelTouchBarItem(
-                identifier: identifier, symbol: "sun.max", label: "Brightness",
-                read: display.read, write: display.write
-            )
+        if let control = SystemLevel.allCases.first(where: { $0.buttonIdentifier == identifier }) {
+            return makeSystemLevelButton(control)
         }
-        if identifier == TouchBarLayout.volumeIdentifier {
-            let volume = OutputVolume()
-            return SystemLevelTouchBarItem(
-                identifier: identifier, symbol: "speaker.wave.2", label: "Volume",
-                read: volume.read, write: volume.write
-            )
+        if let control = SystemLevel.allCases.first(where: { $0.sliderIdentifier == identifier }) {
+            let item = systemSliderItems[control] ?? control.makeSlider()
+            systemSliderItems[control] = item
+            item.refreshLevel()
+            return item
         }
         let item = NSCustomTouchBarItem(identifier: identifier)
         if identifier == Self.approvalQuestion {
@@ -603,6 +606,28 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         }
     }
 
+    private func makeSystemLevelButton(_ control: SystemLevel) -> NSTouchBarItem {
+        let item = NSCustomTouchBarItem(identifier: control.buttonIdentifier)
+        let button = NSButton(title: control.label, target: self, action: #selector(toggleSystemLevel(_:)))
+        if let image = NSImage(systemSymbolName: control.symbol, accessibilityDescription: control.label) {
+            button.image = image
+            button.imagePosition = .imageOnly
+        }
+        button.identifier = NSUserInterfaceItemIdentifier(control.rawValue)
+        button.setAccessibilityLabel(control.label)
+        button.widthAnchor.constraint(equalToConstant: TouchBarLayout.systemControlWidth).isActive = true
+        item.visibilityPriority = .high
+        item.view = button
+        return item
+    }
+
+    @objc private func toggleSystemLevel(_ sender: NSButton) {
+        guard let raw = sender.identifier?.rawValue, let control = SystemLevel(rawValue: raw) else { return }
+        activeSystemLevel = activeSystemLevel == control ? nil : control
+        if let activeSystemLevel { systemSliderItems[activeSystemLevel]?.refreshLevel() }
+        updateMetricComposition()
+    }
+
     @objc private func handleApprovalAction(_ sender: NSButton) {
         guard let raw = sender.identifier?.rawValue,
               let action = ConversationApprovalAction(rawValue: raw) else { return }
@@ -631,11 +656,17 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     }
 
     private func updateMetricComposition() {
-        guard approval == nil else { return }
         let width = resolvedSessionWidth()
-        let identifiers = TouchBarLayout.metricItemIdentifiers(
-            primaryAvailable: isPrimaryAvailable, fullWidth: fullWidth
-        )
+        let slider = activeSystemLevel?.sliderIdentifier
+        let identifiers: [NSTouchBarItem.Identifier]
+        if approval == nil {
+            identifiers = TouchBarLayout.metricItemIdentifiers(
+                primaryAvailable: isPrimaryAvailable, fullWidth: fullWidth, systemSlider: slider
+            )
+        } else {
+            identifiers = [Self.approvalQuestion, Self.approvalApprove, Self.approvalReject, Self.approvalChanges]
+                + TouchBarLayout.trailingItems(fullWidth: fullWidth, systemSlider: slider)
+        }
         // Reassigning an unchanged identifier list invalidates item views while this
         // private system-modal Touch Bar is presented. A normal 30-second data refresh
         // must update the existing views without rebuilding the composition.
@@ -652,7 +683,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         TouchBarLayout.sessionWidth(
             primaryAvailable: isPrimaryAvailable,
             geometry: geometryReader.read(),
-            fullWidth: fullWidth
+            fullWidth: fullWidth,
+            showsSystemSlider: activeSystemLevel != nil
         )
     }
 

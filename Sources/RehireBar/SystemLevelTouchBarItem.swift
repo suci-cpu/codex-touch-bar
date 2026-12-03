@@ -5,52 +5,76 @@ import CoreGraphics
 import Darwin
 
 @MainActor
-final class SystemLevelTouchBarItem: NSPopoverTouchBarItem {
+enum SystemLevel: String, CaseIterable {
+    case brightness, volume
+
+    var buttonIdentifier: NSTouchBarItem.Identifier {
+        switch self {
+        case .brightness: TouchBarLayout.brightnessIdentifier
+        case .volume: TouchBarLayout.volumeIdentifier
+        }
+    }
+
+    var sliderIdentifier: NSTouchBarItem.Identifier {
+        .init(buttonIdentifier.rawValue + ".slider")
+    }
+
+    var label: String { rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .brightness: "sun.max"
+        case .volume: "speaker.wave.2"
+        }
+    }
+
+    func makeSlider() -> SystemLevelSliderItem {
+        switch self {
+        case .brightness:
+            let display = DisplayBrightness()
+            return SystemLevelSliderItem(control: self, read: display.read, write: display.write)
+        case .volume:
+            let output = OutputVolume()
+            return SystemLevelSliderItem(control: self, read: output.read, write: output.write)
+        }
+    }
+}
+
+@MainActor
+final class SystemLevelSliderItem: NSSliderTouchBarItem {
     private let read: () -> Float?
     private let write: (Float) -> Void
-    private let level = NSSliderTouchBarItem(identifier: .init("com.damgood.RehireBar.level"))
 
     init(
-        identifier: NSTouchBarItem.Identifier, symbol: String, label: String,
+        control: SystemLevel,
         read: @escaping () -> Float?, write: @escaping (Float) -> Void
     ) {
         self.read = read
         self.write = write
-        super.init(identifier: identifier)
+        super.init(identifier: control.sliderIdentifier)
 
-        customizationLabel = label
+        customizationLabel = control.label
+        label = control.label
         visibilityPriority = .high
-        let button = NSButton(title: label, target: self, action: #selector(showPopover(_:)))
-        if let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label) {
-            button.image = image
-            button.imagePosition = .imageOnly
-        }
-        button.setAccessibilityLabel(label)
-        button.widthAnchor.constraint(equalToConstant: TouchBarLayout.systemControlWidth).isActive = true
-        collapsedRepresentation = button
-
-        level.label = label
-        level.slider.minValue = 0
-        level.slider.maxValue = 1
-        level.slider.isContinuous = true
-        level.minimumSliderWidth = 180
-        level.target = self
-        level.action = #selector(adjustLevel)
-        popoverTouchBar.templateItems = [level]
-        popoverTouchBar.defaultItemIdentifiers = [level.identifier]
+        slider.minValue = 0
+        slider.maxValue = 1
+        slider.isContinuous = true
+        minimumSliderWidth = 136
+        maximumSliderWidth = TouchBarLayout.systemSliderWidth
+        target = self
+        action = #selector(adjustLevel)
     }
 
     required init?(coder: NSCoder) { nil }
 
-    override func showPopover(_ sender: Any?) {
+    func refreshLevel() {
         let current = read()
-        level.slider.isEnabled = current != nil
-        if let current { level.doubleValue = Double(current) }
-        super.showPopover(sender)
+        slider.isEnabled = current != nil
+        if let current { doubleValue = Double(current) }
     }
 
     @objc private func adjustLevel() {
-        write(Float(level.doubleValue))
+        write(Float(doubleValue))
     }
 }
 

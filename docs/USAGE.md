@@ -9,7 +9,7 @@ opens the native update workflow; you decide whether to install and restart.
 Background update checks and automatic installation are off by default. See
 [Application updates](UPDATES.md).
 
-Tap the sun or speaker button to open its slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
+Tap the sun or speaker button to show its slider next to the two buttons. Tap the same button again to close the slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
 
 The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
 **Task order** to choose monitoring priority, and **Quit RehireBar** to return the bar to macOS.

@@ -23,6 +23,31 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.displayedItemIdentifiers, [TouchBarLayout.secondaryIdentifier] + expectedTail)
     }
 
+    func testSystemButtonsShowSwitchAndCloseTheirInlineSlider() throws {
+        let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
+        let originalLayout = presenter.displayedItemIdentifiers
+        func button(_ control: SystemLevel) throws -> NSButton {
+            let item = presenter.touchBar(NSTouchBar(), makeItemForIdentifier: control.buttonIdentifier)
+            return try XCTUnwrap((item as? NSCustomTouchBarItem)?.view as? NSButton)
+        }
+
+        let brightness = try button(.brightness)
+        let volume = try button(.volume)
+        brightness.performClick(nil)
+        XCTAssertEqual(Array(presenter.displayedItemIdentifiers.suffix(3)), [
+            SystemLevel.brightness.sliderIdentifier, TouchBarLayout.brightnessIdentifier,
+            TouchBarLayout.volumeIdentifier,
+        ])
+        presenter.showStatus(.init(usage: nil, session: nil))
+        XCTAssertTrue(presenter.displayedItemIdentifiers.contains(SystemLevel.brightness.sliderIdentifier))
+
+        volume.performClick(nil)
+        XCTAssertFalse(presenter.displayedItemIdentifiers.contains(SystemLevel.brightness.sliderIdentifier))
+        XCTAssertTrue(presenter.displayedItemIdentifiers.contains(SystemLevel.volume.sliderIdentifier))
+        volume.performClick(nil)
+        XCTAssertEqual(presenter.displayedItemIdentifiers, originalLayout)
+    }
+
     func testUpdatedModelPolicyReachesRenderedCardsOnTheNextStatusRefresh() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
