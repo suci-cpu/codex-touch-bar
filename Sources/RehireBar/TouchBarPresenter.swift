@@ -18,6 +18,9 @@ enum TouchBarLayout {
     static let primaryIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.primary")
     static let secondaryIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.secondary")
     static let sessionIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.sessions-v2")
+    static let brightnessIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.brightness")
+    static let volumeIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.volume")
+    static let systemControlWidth: CGFloat = 48
     static let rateWidth: CGFloat = 145
     static let sessionMinimumWidth: CGFloat = 188
     // A scrubber slot includes 8pt of horizontal card chrome, leaving a
@@ -37,21 +40,32 @@ enum TouchBarLayout {
     )
     static let mainItemIdentifiers = metricItemIdentifiers(primaryAvailable: true)
 
-    static func metricItemIdentifiers(primaryAvailable: Bool) -> [NSTouchBarItem.Identifier] {
+    static func trailingItems(fullWidth: Bool) -> [NSTouchBarItem.Identifier] {
+        fullWidth ? [.flexibleSpace, brightnessIdentifier, volumeIdentifier] : [.otherItemsProxy]
+    }
+
+    static func metricItemIdentifiers(
+        primaryAvailable: Bool, fullWidth: Bool = false
+    ) -> [NSTouchBarItem.Identifier] {
         var identifiers: [NSTouchBarItem.Identifier] = []
         if primaryAvailable { identifiers.append(primaryIdentifier) }
         identifiers.append(secondaryIdentifier)
         // Session cards own their model/effort information. The scrubber receives
         // the largest safe width and yields lower-value quota items when necessary.
         identifiers.append(sessionIdentifier)
-        identifiers.append(.otherItemsProxy)
-        return identifiers
+        return identifiers + trailingItems(fullWidth: fullWidth)
     }
 
     static func sessionWidth(
         primaryAvailable: Bool,
-        geometry: TouchBarGeometry = .compactBaseline
+        geometry: TouchBarGeometry = .compactBaseline,
+        fullWidth: Bool = false
     ) -> CGFloat {
+        if fullWidth {
+            let quotaWidth = rateWidth * (primaryAvailable ? 2 : 1)
+            // Leave room for AppKit's item gaps, margins, and flexible space.
+            return max(sessionMinimumWidth, geometry.screenWidth - quotaWidth - 2 * systemControlWidth - 44)
+        }
         let physicalWidthDelta = geometry.screenWidth
             - TouchBarGeometry.compactBaseline.screenWidth
         let compactItemDelta = CGFloat(
@@ -325,6 +339,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private let logger: (String) -> Void
     private let geometryReader: any TouchBarGeometryReading
     private let showsPrimaryQuota: Bool
+    private let fullWidth: Bool
     private let modelDisplayConfiguration: @MainActor () -> ModelDisplayConfiguration
     private var didLogPresentationUnavailable = false
     private var statusModel = TouchBarStatusViewModel(status: .init(usage: nil, session: nil))
@@ -364,8 +379,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         approvalAction = action
         touchBar.defaultItemIdentifiers = [
             Self.approvalQuestion, Self.approvalApprove, Self.approvalReject,
-            Self.approvalChanges, .otherItemsProxy,
-        ]
+            Self.approvalChanges,
+        ] + TouchBarLayout.trailingItems(fullWidth: fullWidth)
     }
 
     private func approvalTitle(for action: ConversationApprovalAction) -> String {
@@ -391,10 +406,11 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
 
     override convenience init() {
         self.init(
-            bridge: SystemModalTouchBarBridge(),
+            bridge: SystemModalTouchBarBridge(fullWidth: true),
             taskOpener: WorkspaceTaskOpener(),
             geometryReader: SystemTouchBarGeometryReader(),
             showsPrimaryQuota: !UserDefaults.standard.bool(forKey: "hideFiveHourQuota"),
+            fullWidth: true,
             logger: { NSLog("%@", $0) }
         )
     }
@@ -404,6 +420,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         taskOpener: any TaskOpening = UnavailableTaskOpener(),
         geometryReader: any TouchBarGeometryReading = SystemTouchBarGeometryReader(),
         showsPrimaryQuota: Bool = true,
+        fullWidth: Bool = false,
         modelDisplayConfiguration: @escaping @MainActor () -> ModelDisplayConfiguration = {
             ModelDisplayConfigurationLoader().load()
         },
@@ -413,19 +430,29 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         self.taskOpener = taskOpener
         self.geometryReader = geometryReader
         self.showsPrimaryQuota = showsPrimaryQuota
+        self.fullWidth = fullWidth
         self.modelDisplayConfiguration = modelDisplayConfiguration
         self.logger = logger
         super.init()
         bridge.onRestore = { [weak self] in self?.handleControlStripRestore() }
         touchBar.delegate = self
-        touchBar.defaultItemIdentifiers = TouchBarLayout.mainItemIdentifiers
+        touchBar.defaultItemIdentifiers = TouchBarLayout.metricItemIdentifiers(
+            primaryAvailable: showsPrimaryQuota, fullWidth: fullWidth
+        )
     }
 
     func preparePersistentAccess() {
+        let succeeded = fullWidth
+            ? bridge.activatePersistentAccess(touchBar)
+            : bridge.preparePersistentAccess(touchBar)
         recordPresentation(
-            bridge.preparePersistentAccess(touchBar),
-            failureMessage: "Control Strip access is unavailable on this Mac or macOS version."
+            succeeded,
+            failureMessage: "Could not set up RehireBar on this Mac or macOS version."
         )
+    }
+
+    func restoreAfterWake() {
+        if fullWidth { _ = represent() }
     }
 
     func show(_ snapshot: UsageSnapshot) {
@@ -488,6 +515,20 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         makeItemForIdentifier identifier: NSTouchBarItem.Identifier
     ) -> NSTouchBarItem? {
         if identifier == .otherItemsProxy { return nil }
+        if identifier == TouchBarLayout.brightnessIdentifier {
+            let display = DisplayBrightness()
+            return SystemLevelTouchBarItem(
+                identifier: identifier, symbol: "sun.max", label: "Brightness",
+                read: display.read, write: display.write
+            )
+        }
+        if identifier == TouchBarLayout.volumeIdentifier {
+            let volume = OutputVolume()
+            return SystemLevelTouchBarItem(
+                identifier: identifier, symbol: "speaker.wave.2", label: "Volume",
+                read: volume.read, write: volume.write
+            )
+        }
         let item = NSCustomTouchBarItem(identifier: identifier)
         if identifier == Self.approvalQuestion {
             let label = NSTextField(labelWithString: approval?.question ?? "Codex ขออนุมัติ")
@@ -593,7 +634,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
         guard approval == nil else { return }
         let width = resolvedSessionWidth()
         let identifiers = TouchBarLayout.metricItemIdentifiers(
-            primaryAvailable: isPrimaryAvailable
+            primaryAvailable: isPrimaryAvailable, fullWidth: fullWidth
         )
         // Reassigning an unchanged identifier list invalidates item views while this
         // private system-modal Touch Bar is presented. A normal 30-second data refresh
@@ -610,7 +651,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private func resolvedSessionWidth() -> CGFloat {
         TouchBarLayout.sessionWidth(
             primaryAvailable: isPrimaryAvailable,
-            geometry: geometryReader.read()
+            geometry: geometryReader.read(),
+            fullWidth: fullWidth
         )
     }
 

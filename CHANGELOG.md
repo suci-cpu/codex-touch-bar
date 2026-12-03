@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- Open a full-width Touch Bar with Codex quota and task cards on the left and
+  brightness and volume on the far right.
+
 ## 0.5.10 — 2026-11-18
 
 ### Fixed

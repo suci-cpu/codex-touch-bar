@@ -30,10 +30,9 @@ available facts.
 - Active state claims expire when their source stops publishing. Prefer `unknown`
   over a stale `working`, `syncing`, or `waiting` state.
 - A task URL is opened only after the user taps that task card.
-- Start collapsed. Only an explicit Control Strip or application-menu action may
-  open the Touch Bar. Background refresh, activation, approvals, and wake events
-  update content without presenting. Keep any presentation retry synchronous and
-  bounded to that action; state-expiry checks must never restore or relaunch UI.
+- Full-width mode opens at startup, after wake, and through the application menu.
+  In Control Strip mode, open only from the tray or application menu. Background
+  refresh, activation, approvals, and expiry checks must never open the UI.
 - Application updates use Sparkle with signed feeds and archives. Keep update
   checks separate from status polling; defaults must require a user-initiated
   check and installation. Never commit private update-signing seeds.

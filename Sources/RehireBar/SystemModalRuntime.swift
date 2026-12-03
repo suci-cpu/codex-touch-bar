@@ -8,7 +8,12 @@ protocol SystemModalRuntime: AnyObject {
     func setTrayPresence(_ visible: Bool, identifier: NSTouchBarItem.Identifier)
     func setCloseBoxVisible(_ visible: Bool)
     func present(_ touchBar: NSTouchBar, trayIdentifier: NSTouchBarItem.Identifier) -> Bool
+    func presentFullWidth(_ touchBar: NSTouchBar, trayIdentifier: NSTouchBarItem.Identifier) -> Bool
     func dismiss(_ touchBar: NSTouchBar) -> Bool
+}
+
+extension SystemModalRuntime {
+    func presentFullWidth(_ touchBar: NSTouchBar, trayIdentifier: NSTouchBarItem.Identifier) -> Bool { false }
 }
 
 @MainActor
@@ -17,6 +22,9 @@ final class PrivateSystemModalRuntime: SystemModalRuntime {
         AnyClass, Selector, NSTouchBar, NSTouchBarItem.Identifier?
     ) -> Void
     private typealias DismissFunction = @convention(c) (AnyClass, Selector, NSTouchBar) -> Void
+    private typealias PlacementFunction = @convention(c) (
+        AnyClass, Selector, NSTouchBar, Int64, NSTouchBarItem.Identifier?
+    ) -> Void
     private typealias AddTrayFunction = @convention(c) (AnyClass, Selector, NSTouchBarItem) -> Void
     private typealias PresenceFunction = @convention(c) (NSString, Bool) -> Void
     private typealias CloseBoxFunction = @convention(c) (Bool) -> Void
@@ -65,6 +73,15 @@ final class PrivateSystemModalRuntime: SystemModalRuntime {
         return true
     }
 
+    func presentFullWidth(_ touchBar: NSTouchBar, trayIdentifier: NSTouchBarItem.Identifier) -> Bool {
+        let selector = NSSelectorFromString("presentSystemModalTouchBar:placement:systemTrayItemIdentifier:")
+        guard let method = class_getClassMethod(NSTouchBar.self, selector) else { return false }
+        let function = unsafeBitCast(method_getImplementation(method), to: PlacementFunction.self)
+        // Placement 1 covers the Control Strip as well as the app controls.
+        function(NSTouchBar.self, selector, touchBar, 1, trayIdentifier)
+        return true
+    }
+
     func dismiss(_ touchBar: NSTouchBar) -> Bool {
         guard let method = class_getClassMethod(NSTouchBar.self, dismissSelector) else {
             return false
@@ -88,6 +105,7 @@ final class PrivateSystemModalRuntime: SystemModalRuntime {
 final class SystemModalTouchBarBridge: TouchBarBridging {
     private let plan = SystemModalPresentationPlan.controlStripPreserving
     private let runtime: any SystemModalRuntime
+    private let fullWidth: Bool
     private var trayItem: NSTouchBarItem?
     private var retainedTouchBar: NSTouchBar?
     private var isPresented = false
@@ -98,8 +116,9 @@ final class SystemModalTouchBarBridge: TouchBarBridging {
 
     var onRestore: (@MainActor @Sendable () -> Void)?
 
-    init(runtime: any SystemModalRuntime = PrivateSystemModalRuntime()) {
+    init(runtime: any SystemModalRuntime = PrivateSystemModalRuntime(), fullWidth: Bool = false) {
         self.runtime = runtime
+        self.fullWidth = fullWidth
     }
 
     func preparePersistentAccess(_ touchBar: NSTouchBar) -> Bool {
@@ -168,7 +187,10 @@ final class SystemModalTouchBarBridge: TouchBarBridging {
         identifier: NSTouchBarItem.Identifier
     ) -> Bool {
         beginModalOwnership()
-        guard runtime.present(touchBar, trayIdentifier: identifier) else {
+        let presented = fullWidth
+            ? runtime.presentFullWidth(touchBar, trayIdentifier: identifier)
+            : runtime.present(touchBar, trayIdentifier: identifier)
+        guard presented else {
             isPresented = false
             endModalOwnership()
             return false

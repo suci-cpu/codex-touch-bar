@@ -14,6 +14,7 @@ protocol UsagePresenting: AnyObject {
     func showStatus(_ status: TouchBarStatusSnapshot)
     func showUnavailable()
     func markRenderedStatusStale()
+    func restoreAfterWake()
     func represent() -> Bool
     func hide()
 }
@@ -42,6 +43,7 @@ extension UsagePresenting {
     }
 
     func markRenderedStatusStale() {}
+    func restoreAfterWake() {}
     func represent() -> Bool { true }
 }
 
@@ -251,6 +253,7 @@ final class AppCoordinator {
 
     private func handleWake() {
         guard hasStarted else { return }
+        presenter.restoreAfterWake()
         activityGeneration += 1
         startupFetchTask?.cancel()
         startupFetchTask = nil

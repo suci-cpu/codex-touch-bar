@@ -23,7 +23,7 @@ RehireBar is a native MacBook Pro Touch Bar monitor for local and remote AI task
 - See running, waiting, failed, syncing, and unknown task states.
 - Tap a task to open it. Swipe for the rest.
 - Unavailable data stays hidden. Stale active states expire.
-- Collapse it, and ordinary refreshes leave it collapsed.
+- Open across the full Touch Bar with Codex on the left and brightness and volume on the far right.
 
 ## Install
 

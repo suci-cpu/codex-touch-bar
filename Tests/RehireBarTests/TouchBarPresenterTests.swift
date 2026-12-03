@@ -5,6 +5,24 @@ import XCTest
 
 @MainActor
 final class TouchBarPresenterTests: XCTestCase {
+    func testFullWidthLayoutKeepsCodexBeforeBrightnessAndVolume() throws {
+        let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
+        let expectedTail: [NSTouchBarItem.Identifier] = [
+            TouchBarLayout.sessionIdentifier, .flexibleSpace,
+            TouchBarLayout.brightnessIdentifier, TouchBarLayout.volumeIdentifier,
+        ]
+        XCTAssertEqual(presenter.displayedItemIdentifiers, [
+            TouchBarLayout.primaryIdentifier, TouchBarLayout.secondaryIdentifier,
+        ] + expectedTail)
+
+        let usage = try UsageSnapshot.from(
+            primary: .init(usedPercent: 10, windowMinutes: 10_080, resetsAt: 100),
+            secondary: nil, observedAt: .now
+        )
+        presenter.showStatus(.init(usage: usage, session: nil))
+        XCTAssertEqual(presenter.displayedItemIdentifiers, [TouchBarLayout.secondaryIdentifier] + expectedTail)
+    }
+
     func testUpdatedModelPolicyReachesRenderedCardsOnTheNextStatusRefresh() throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

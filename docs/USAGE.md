@@ -1,30 +1,23 @@
 # Usage
 
-RehireBar runs in the background and exposes one persistent status-strip icon in the native Control Strip.
+RehireBar opens across the entire Touch Bar at launch. Codex quota and tasks start on the left. Brightness and volume stay at the right edge.
 
-## Open and collapse the status bar
+## Open the status bar and adjust system controls
 
 Open the menu-bar icon to see the installed version and build. **Check for Updates…**
 opens the native update workflow; you decide whether to install and restart.
 Background update checks and automatic installation are off by default. See
 [Application updates](UPDATES.md).
 
-The app starts collapsed. Tap the status-strip Control Strip icon or choose
-**Show Touch Bar** from the menu to open it. Use the close control on the left to
-collapse it back to the native Control Strip. It stays collapsed until another
-explicit opening action. Monitoring continues, including task-state expiry,
-while background refreshes, foreground activation, and approval changes leave
-presentation alone. Native brightness, volume, and other macOS controls remain
-available.
+Tap the sun or speaker button to open its slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
 
 The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
-**Task order** to choose monitoring priority, and **Quit RehireBar** to stop the
-helper. Quitting removes the app-owned Control Strip item until the app is launched again.
+**Task order** to choose monitoring priority, and **Quit RehireBar** to return the bar to macOS.
 
 ## Read the status groups
 
 - `5H` and `7D` — only the quota windows the account actually provides, with remaining percentage and reset time. A separate yellow dot means the value is stale.
-- Session scrubber — local and remote tasks are shown side by side while each card retains its readable minimum width. The common 607pt task area shows three cards, wider layouts can show four, and narrow layouts fall back to two or one; swipe horizontally for the remainder. A lone task expands to the full viewport. Each card shows state and task identity first, then elapsed time, compact model/effort, context progress, and percentage when those values are available.
+- Session scrubber — local and remote tasks are shown side by side while each card retains its readable minimum width. Swipe horizontally for cards beyond the visible area. A lone task expands to the full viewport. Each card shows state and task identity first, then elapsed time, compact model/effort, context progress, and percentage when those values are available.
 
 Quota windows are identified by duration, not response order. If the account plan exposes only one window, the missing window takes no Touch Bar space. A `--` value means the helper could not obtain a current or eligible cached value.
 
@@ -36,7 +29,7 @@ defaults write com.damgood.RehireBar hideFiveHourQuota -bool true
 
 Set it to `false` to restore the 5H module. This changes only presentation; collection and caching remain intact.
 
-The session width is recalculated from the physical Touch Bar width, the compact Control Strip configuration, and the visible quota windows. The task item has higher visibility priority than quota items. The helper does not mutate this composition from `NSTouchBarItem.isVisible`: private system-modal items can report false while they are visibly rendered, so that signal would incorrectly remove quota. Under genuine space pressure, AppKit applies the declared priorities.
+The session width is recalculated from the physical Touch Bar width, the two system controls, and the visible quota windows. The task item has higher visibility priority than quota items. The helper does not mutate this composition from `NSTouchBarItem.isVisible`: private system-modal items can report false while they are visibly rendered, so that signal would incorrectly remove quota. Under genuine space pressure, AppKit applies the declared priorities.
 
 Task states are deliberately distinct: green `RUN` means fresh runtime evidence confirms productive execution, yellow `WAIT` needs your input, red `ERR` is a task failure, gray `IDLE` is explicitly finished or inactive, orange `COMPACT` is an in-progress context compaction, and blue `SYNC` means Codex Desktop cannot yet confirm fresh state for the card's remote host. `—` means there is not enough current evidence to claim any of those states. Every visible task on a recovering host shows `SYNC`, including tasks last seen as `IDLE`, until Desktop reports that reconnect recovery is complete. Catalog activity alone never produces `RUN` or `IDLE`.
 
