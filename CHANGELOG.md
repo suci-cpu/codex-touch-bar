@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- Read live state and model/context metadata from managed SSH sessions when Desktop IPC is unavailable.
 - Brightness and volume buttons open an inline slider on the full-width Touch Bar.
 
 ### Changed

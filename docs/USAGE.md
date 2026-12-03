@@ -63,6 +63,8 @@ outside the visible area. When another app becomes frontmost, monitoring continu
 
 When a remote connection is interrupted, each task on that host shows `SYNC`. A context percentage is retained only while its last owner snapshot remains inside the bounded context freshness window; stale or missing token/context data hides the whole context block rather than showing a made-up value.
 
+When Desktop IPC cannot supply live status for a recently active managed SSH host, RehireBar uses the existing SSH alias to read recent session records. This fallback requires a trusted host key, noninteractive SSH authentication, and Python 3 on the remote host. It reads lifecycle, model, and token metadata and batches it by host. Fresh observations can update a task while Desktop is synchronizing.
+
 The helper first reads focused-primary-window activity metadata from a bounded tail of Codex Desktop's local diagnostic log; it does not inspect prompt or response text. If that source cannot resolve a task, a read-only Accessibility fallback may request access once.
 
 ## Open a task in Codex Desktop

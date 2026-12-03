@@ -32,7 +32,7 @@ extension DesktopThreadSnapshotCaching {
 }
 
 struct CodexDesktopThreadSnapshot: Equatable, Sendable {
-    enum Source: String, Equatable, Sendable { case desktopOwnerIPC }
+    enum Source: String, Equatable, Sendable { case desktopOwnerIPC, sshRollout }
 
     let identity: TaskIdentity
     let source: Source

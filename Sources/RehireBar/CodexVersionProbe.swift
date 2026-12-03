@@ -5,10 +5,33 @@ enum CodexVersionProbe {
     /// Runs only the resolved CLI's version command. Output and elapsed time are
     /// bounded; diagnostics never echo an arbitrary executable's output.
     static func read(executable: URL, timeout: TimeInterval = 2) -> String? {
+        guard let output = BoundedCommandOutput.read(
+            executable: executable, arguments: ["--version"], timeout: timeout, maximumBytes: 4_096
+        ), let text = String(data: output, encoding: .utf8) else { return nil }
+        return parse(text)
+    }
+
+    static func parse(_ output: String) -> String? {
+        let line = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = "codex-cli "
+        guard line.hasPrefix(prefix) else { return nil }
+        let version = String(line.dropFirst(prefix.count))
+        guard version.range(
+            of: #"\A[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?\z"#,
+            options: .regularExpression
+        ) != nil else { return nil }
+        return version
+    }
+}
+
+enum BoundedCommandOutput {
+    static func read(
+        executable: URL, arguments: [String], timeout: TimeInterval, maximumBytes: Int
+    ) -> Data? {
         let process = Process()
         let pipe = Pipe()
         process.executableURL = executable
-        process.arguments = ["--version"]
+        process.arguments = arguments
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -31,7 +54,7 @@ enum CodexVersionProbe {
             let count = Darwin.read(descriptor, &buffer, buffer.count)
             if count > 0 {
                 output.append(contentsOf: buffer.prefix(count))
-                if output.count > 4_096 { stop(process); return nil }
+                if output.count > maximumBytes { stop(process); return nil }
             } else if count == 0 || (count < 0 && !process.isRunning) {
                 break
             } else if errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR {
@@ -51,21 +74,7 @@ enum CodexVersionProbe {
         }
         guard !process.isRunning else { stop(process); return nil }
         process.waitUntilExit()
-        guard process.terminationStatus == 0,
-              let text = String(data: output, encoding: .utf8) else { return nil }
-        return parse(text)
-    }
-
-    static func parse(_ output: String) -> String? {
-        let line = output.trimmingCharacters(in: .whitespacesAndNewlines)
-        let prefix = "codex-cli "
-        guard line.hasPrefix(prefix) else { return nil }
-        let version = String(line.dropFirst(prefix.count))
-        guard version.range(
-            of: #"\A[0-9]+(?:\.[0-9]+){1,3}(?:[-+][A-Za-z0-9.-]+)?\z"#,
-            options: .regularExpression
-        ) != nil else { return nil }
-        return version
+        return process.terminationStatus == 0 ? output : nil
     }
 
     private static func stop(_ process: Process) {

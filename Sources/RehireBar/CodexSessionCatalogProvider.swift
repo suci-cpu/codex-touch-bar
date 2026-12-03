@@ -13,6 +13,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
     private let now: @Sendable () -> Date
     private let maximumCatalogRows: Int
     private let desktopSnapshots: (any DesktopThreadSnapshotFetching)?
+    private let sshRollouts: SSHRemoteRolloutProvider?
     private let appThreadStatuses: (any CodexAppThreadStatusFetching)?
     private let threadMetadata: (any ThreadMetadataReading)?
     private let threadMetadataCache: (any ThreadMetadataCaching)?
@@ -26,6 +27,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         selectedThread: SelectedThreadState? = nil,
         approvalStore: ConversationApprovalStore? = nil,
         desktopSnapshots: (any DesktopThreadSnapshotFetching)? = nil,
+        sshRollouts: SSHRemoteRolloutProvider? = nil,
         appThreadStatuses: (any CodexAppThreadStatusFetching)? = nil,
         threadMetadata: (any ThreadMetadataReading)? = nil,
         threadMetadataCache: (any ThreadMetadataCaching)? = nil,
@@ -38,6 +40,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         self.selectedThread = selectedThread
         self.approvalStore = approvalStore
         self.desktopSnapshots = desktopSnapshots
+        self.sshRollouts = sshRollouts
         self.appThreadStatuses = appThreadStatuses
         self.threadMetadata = threadMetadata
         self.threadMetadataCache = threadMetadataCache
@@ -289,7 +292,31 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                 budget: 0.8
             )
         }
+        let referenceDate = now()
+        let recentSSHHosts = Set(statusMerged.lazy.filter {
+            $0.row.hostKind == .ssh && ($0.row.threadID == selectedThreadID
+                || referenceDate.timeIntervalSince($0.row.recency) <= 3_600)
+        }.map { $0.row.hostID })
+        let missingSSH = statusMerged.enumerated().compactMap { index, session -> TaskIdentity? in
+            guard session.row.hostKind == .ssh, recentSSHHosts.contains(session.row.hostID) else { return nil }
+            if let snapshot = runtimeByIndex[index],
+               let state = snapshot.executionState, state != .unknown, state != .syncing,
+               referenceDate.timeIntervalSince(snapshot.observedAt) <= SessionEvidenceFreshness.runtimeState {
+                return nil
+            }
+            return session.row.identity
+        }
+        let sshSnapshots = await sshRollouts?.snapshots(for: missingSSH) ?? [:]
+        let verifiedSSHStates = Set(sshSnapshots.values.filter {
+            $0.executionState != nil
+                && referenceDate.timeIntervalSince($0.observedAt) <= SessionEvidenceFreshness.runtimeState
+        }.map(\.identity))
         let runtimeMerged = statusMerged.enumerated().map { index, session in
+            if let fallback = sshSnapshots[session.row.identity] {
+                return CatalogSession(row: session.row, snapshot: Self.merging(
+                    runtime: fallback, into: session.snapshot, now: referenceDate
+                ))
+            }
             guard let runtime = runtimeByIndex[index], runtime.identity == session.row.identity
             else { return session }
             // Reconnection invalidates cached runtime evidence as well as log events.
@@ -303,7 +330,8 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         }
         return SessionMonitoringOrder.sorted(Self.applyingHostConnectionState(
             to: runtimeMerged,
-            hostStatuses: remoteHostStatuses
+            hostStatuses: remoteHostStatuses,
+            verifiedSSHStates: verifiedSSHStates
         ))
     }
 
@@ -452,7 +480,8 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
 
     private static func applyingHostConnectionState(
         to sessions: [CatalogSession],
-        hostStatuses: [CodexRemoteHostStatus]
+        hostStatuses: [CodexRemoteHostStatus],
+        verifiedSSHStates: Set<TaskIdentity> = []
     ) -> [CurrentSessionSnapshot] {
         let synchronizingHosts = Dictionary(
             hostStatuses.lazy.filter(\.isSynchronizing).map { ($0.hostID, $0) },
@@ -462,7 +491,8 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         )
         return sessions.map { session in
             guard session.row.hostKind.isRemote,
-                  let hostStatus = synchronizingHosts[session.row.hostID]
+                  let hostStatus = synchronizingHosts[session.row.hostID],
+                  !verifiedSSHStates.contains(session.row.identity)
             else { return session.snapshot }
             return markingRemoteSync(session.snapshot, observedAt: hostStatus.updatedAt)
         }

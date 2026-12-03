@@ -64,6 +64,7 @@ final class RehireBarApplication {
             selectedThread: selectedThread,
             approvalStore: approvalStore,
             desktopSnapshots: desktopSnapshots,
+            sshRollouts: SSHRemoteRolloutProvider(),
             appThreadStatuses: appThreadStatuses,
             threadMetadata: catalogThreadMetadata,
             rolloutSnapshots: rolloutSnapshots
