@@ -403,6 +403,34 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(scrubber.selectedIndex, 0)
     }
 
+    func testRefreshUpdatesVisibleDetailsButDefersReorderingDuringInteraction() throws {
+        let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
+        func task(_ title: String, tokens: Int = 30) -> CurrentSessionSnapshot {
+            .init(sessionID: title, title: title, usedTokens: tokens, contextWindow: 100,
+                  model: nil, effort: nil, observedAt: .now)
+        }
+        let original = [task("First"), task("Second")]
+        presenter.showStatus(.init(usage: nil, session: nil, sessions: original))
+        let item = try XCTUnwrap(presenter.touchBar(NSTouchBar(), makeItemForIdentifier: TouchBarLayout.sessionIdentifier)
+            as? NSCustomTouchBarItem)
+        let scrubber = try XCTUnwrap(item.view as? NSScrubber)
+        let delegate = try XCTUnwrap(scrubber.delegate)
+        let source = try XCTUnwrap(scrubber.dataSource)
+        func labels(at index: Int) -> [String] {
+            descendants(of: source.scrubber(scrubber, viewForItemAt: index))
+                .compactMap { ($0 as? NSTextField)?.stringValue }
+        }
+
+        delegate.didBeginInteracting?(with: scrubber)
+        presenter.showStatus(.init(usage: nil, session: nil, sessions: [task("Second"), task("First", tokens: 45)]))
+        XCTAssertTrue(labels(at: 0).contains("First"))
+        XCTAssertTrue(labels(at: 0).contains("45%"))
+        delegate.didFinishInteracting?(with: scrubber)
+
+        XCTAssertTrue(labels(at: 0).contains("Second"))
+        XCTAssertTrue(labels(at: 1).contains("First"))
+    }
+
     func testSingleSessionScrubberStillProducesAFullWidthCard() throws {
         let presenter = TouchBarPresenter(bridge: UnavailableBridge(), logger: { _ in })
         presenter.showStatus(status(sessionUsed: 38_000, contextWindow: 100_000))

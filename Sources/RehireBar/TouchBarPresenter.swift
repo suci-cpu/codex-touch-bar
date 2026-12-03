@@ -476,14 +476,9 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     }
 
     func showStatus(_ status: TouchBarStatusSnapshot) {
-        let previousLeadID = statusModel.sessions.first?.id
         renderedStatus = status
         statusModel = TouchBarStatusViewModel(status: status, modelDisplay: modelDisplayConfiguration())
-        let availableSessionIDs = Set(statusModel.sessions.map(\.id))
-        // The collection already carries monitoring priority. Foreground focus
-        // must not scroll an idle card over tasks that are still running.
-        if previousLeadID != statusModel.sessions.first?.id
-            || activeSessionID == nil || !availableSessionIDs.contains(activeSessionID!) {
+        if !statusModel.sessions.contains(where: { $0.id == activeSessionID }) {
             activeSessionID = statusModel.sessions.first?.id
         }
         updateMetricComposition()
@@ -829,12 +824,20 @@ private final class ProgressTrackView: NSView {
 
 @MainActor
 private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScrubberDelegate {
+    private struct Viewport {
+        let leadingIndex: Int
+        let visibleIDs: [String]
+    }
+
     private static let cardIdentifier = NSUserInterfaceItemIdentifier("codex.session-card")
     private var models: [SessionCardViewModel] = []
     private var orderedIDs: [String] = []
     private var focusedSessionID: String?
     private var viewportWidth = TouchBarLayout.sessionMinimumWidth
     private var visibleCardCount = 1
+    private var visibleRange: NSRange?
+    private var isInteracting = false
+    private var pendingRefresh: (models: [SessionCardViewModel], focus: String?)?
     private let compact: Bool
     var onTaskTap: ((SessionCardViewModel) -> Void)?
 
@@ -866,27 +869,30 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
 
     func apply(_ models: [SessionCardViewModel], focusedSessionID: String?) {
         let ids = models.map(\.id)
-        self.models = models
         let identityChanged = ids != orderedIDs
+        if isInteracting {
+            pendingRefresh = (models, focusedSessionID)
+            let updates = Dictionary(models.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            self.models = self.models.map { updates[$0.id] ?? $0 }
+            refreshVisibleItems()
+            return
+        }
+
+        let viewport = captureViewport()
+        self.models = models
+        let focusChanged = self.focusedSessionID != focusedSessionID
+        self.focusedSessionID = focusedSessionID
         let layoutChanged = updateVisibleCardCount()
         if identityChanged || layoutChanged {
             orderedIDs = ids
-            reloadData()
+            reloadPreservingViewport(viewport)
         } else {
-            for index in models.indices {
-                (itemViewForItem(at: index) as? SessionScrubberItemView)?.apply(models[index])
+            refreshVisibleItems()
+            if focusChanged {
+                updateSelection()
+                restoreViewport(viewport)
             }
         }
-
-        let focusChanged = self.focusedSessionID != focusedSessionID
-        guard focusChanged || identityChanged || layoutChanged else { return }
-        self.focusedSessionID = focusedSessionID
-        guard let index = models.firstIndex(where: { $0.id == focusedSessionID }) else {
-            selectedIndex = -1
-            return
-        }
-        selectedIndex = index
-        scrollItem(at: index, to: .leading)
     }
 
     override func layout() {
@@ -900,9 +906,10 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
         let allocatedWidth = bounds.width > 0 ? bounds.width : width
         let minimum = compact ? TouchBarLayout.compactCardWidth : TouchBarLayout.sessionMinimumWidth
         viewportWidth = max(minimum, allocatedWidth)
+        guard !isInteracting else { return }
+        let viewport = captureViewport()
         guard updateVisibleCardCount() else { return }
-        reloadData()
-        refocusCurrentThread()
+        reloadPreservingViewport(viewport)
     }
 
     private func updateVisibleCardCount() -> Bool {
@@ -917,13 +924,65 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
         return true
     }
 
-    private func refocusCurrentThread() {
-        guard let index = models.firstIndex(where: { $0.id == focusedSessionID }) else {
-            selectedIndex = -1
-            return
+    private func refreshVisibleItems() {
+        for index in models.indices {
+            (itemViewForItem(at: index) as? SessionScrubberItemView)?.apply(models[index])
         }
-        selectedIndex = index
-        scrollItem(at: index, to: .leading)
+    }
+
+    private func updateSelection() {
+        let index = orderedIDs.firstIndex(where: { $0 == focusedSessionID }) ?? -1
+        if selectedIndex != index { selectedIndex = index }
+    }
+
+    private func captureViewport() -> Viewport? {
+        guard orderedIDs.count > visibleCardCount else { return nil }
+        let rect = scrubberLayout.visibleRect
+        let indexes = scrubberLayout.layoutAttributesForItems(in: rect)
+            .filter { $0.frame.maxX > rect.minX + 1 && $0.frame.minX < rect.maxX - 1 }
+            .map(\.itemIndex).filter(orderedIDs.indices.contains).sorted()
+        if let first = indexes.first {
+            return Viewport(leadingIndex: first, visibleIDs: indexes.map { orderedIDs[$0] })
+        }
+        guard let visibleRange, orderedIDs.indices.contains(visibleRange.location), visibleRange.length > 0 else {
+            return nil
+        }
+        let end = visibleRange.location + min(visibleRange.length, orderedIDs.count - visibleRange.location)
+        return Viewport(leadingIndex: visibleRange.location, visibleIDs: Array(orderedIDs[visibleRange.location..<end]))
+    }
+
+    private func reloadPreservingViewport(_ viewport: Viewport?) {
+        visibleRange = nil
+        reloadData()
+        updateSelection()
+        restoreViewport(viewport)
+    }
+
+    private func restoreViewport(_ viewport: Viewport?) {
+        guard let viewport, !orderedIDs.isEmpty else { return }
+        let lastLeadingIndex = max(0, orderedIDs.count - visibleCardCount)
+        let matchingIndex = viewport.visibleIDs.lazy.compactMap { self.orderedIDs.firstIndex(of: $0) }
+            .first { $0 > 0 }
+        let index = viewport.leadingIndex == 0 ? 0 : (matchingIndex ?? viewport.leadingIndex)
+        scrollItem(at: min(index, lastLeadingIndex), to: .leading)
+    }
+
+    func scrubber(_ scrubber: NSScrubber, didChangeVisibleRange visibleRange: NSRange) {
+        self.visibleRange = visibleRange
+    }
+
+    func didBeginInteracting(with scrubber: NSScrubber) { isInteracting = true }
+    func didFinishInteracting(with scrubber: NSScrubber) { finishInteraction() }
+    func didCancelInteracting(with scrubber: NSScrubber) { finishInteraction() }
+
+    private func finishInteraction() {
+        isInteracting = false
+        if let pendingRefresh {
+            self.pendingRefresh = nil
+            apply(pendingRefresh.models, focusedSessionID: pendingRefresh.focus)
+        } else {
+            setViewportWidth(viewportWidth)
+        }
     }
 
     func numberOfItems(for scrubber: NSScrubber) -> Int { models.count }

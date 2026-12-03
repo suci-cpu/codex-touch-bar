@@ -45,7 +45,7 @@ Tasks in the same project have separate cards, states, models, and context readi
 **Recent activity** orders the cards by each task's recorded activity, newest first.
 Polling and host sync do not advance the task's activity time. Undated tasks appear
 last, and task identity breaks ties.
-Swipe horizontally to see the remaining tasks.
+Swipe horizontally to see the remaining tasks. Refreshes keep the visible cards in view, and changes to their order wait until the swipe finishes.
 
 **Task order** also offers **Running first** and **Waiting first**. These modes group
 by state, with project and task recency deciding the order within a state. The

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## Codex Touch Bar 0.1.1 — 2026-12-03
+
+### Fixed
+
+- Keep the visible conversation cards in view when a refresh changes their order or membership. Defer rearranging cards during a swipe.
+
 ## Codex Touch Bar 0.1.0 — 2026-12-03
 
 ### Changed
