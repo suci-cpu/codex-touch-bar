@@ -17,7 +17,7 @@ The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
 ## Read the status groups
 
 - `5H` and `7D` — only the quota windows the account actually provides, with remaining percentage and reset time. A separate yellow dot means the value is stale.
-- Session scrubber — local and remote tasks are shown side by side while each card retains its readable minimum width. Swipe horizontally for cards beyond the visible area. A lone task expands to the full viewport. Each card shows state and task identity first, then elapsed time, compact model/effort, context progress, and percentage when those values are available.
+- Session scrubber — local and remote tasks are shown side by side, each with the same width as a quota card. Swipe horizontally for cards beyond the visible area. Each card shows state and task identity first, then elapsed time, compact model/effort, context progress, and percentage when those values are available.
 
 Quota windows are identified by duration, not response order. If the account plan exposes only one window, the missing window takes no Touch Bar space. A `--` value means the helper could not obtain a current or eligible cached value.
 

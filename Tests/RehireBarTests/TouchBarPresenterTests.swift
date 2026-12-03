@@ -23,6 +23,23 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.displayedItemIdentifiers, [TouchBarLayout.secondaryIdentifier] + expectedTail)
     }
 
+    func testFullWidthQuotaAndSessionCardsUseTheSameWidth() throws {
+        let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
+        let bar = NSTouchBar()
+        let quota = try XCTUnwrap(presenter.touchBar(bar, makeItemForIdentifier: TouchBarLayout.secondaryIdentifier)
+            as? NSCustomTouchBarItem)
+        let sessions = try XCTUnwrap(presenter.touchBar(bar, makeItemForIdentifier: TouchBarLayout.sessionIdentifier)
+            as? NSCustomTouchBarItem)
+        let scrubber = try XCTUnwrap(sessions.view as? NSScrubber)
+        let layout = try XCTUnwrap(scrubber.scrubberLayout as? NSScrubberFlowLayout)
+        let width = try XCTUnwrap(quota.view.constraints.first {
+            $0.firstItem === quota.view && $0.firstAttribute == .width
+                && $0.relation == .equal && $0.secondItem == nil
+        })
+        XCTAssertEqual(width.constant, TouchBarLayout.compactCardWidth)
+        XCTAssertEqual(layout.itemSize.width, width.constant)
+    }
+
     func testSystemButtonsShowSwitchAndCloseTheirInlineSlider() throws {
         let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
         let originalLayout = presenter.displayedItemIdentifiers

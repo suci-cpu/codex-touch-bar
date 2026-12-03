@@ -23,6 +23,7 @@ enum TouchBarLayout {
     static let systemControlWidth: CGFloat = 48
     static let systemSliderWidth: CGFloat = 220
     static let rateWidth: CGFloat = 145
+    static let compactCardWidth: CGFloat = 112
     static let sessionMinimumWidth: CGFloat = 188
     // A scrubber slot includes 8pt of horizontal card chrome, leaving a
     // 180pt readable content surface at the narrowest supported viewport.
@@ -70,10 +71,10 @@ enum TouchBarLayout {
         showsSystemSlider: Bool = false
     ) -> CGFloat {
         if fullWidth {
-            let quotaWidth = rateWidth * (primaryAvailable ? 2 : 1)
+            let quotaWidth = compactCardWidth * (primaryAvailable ? 2 : 1)
             // Leave room for AppKit's item gaps, margins, and flexible space.
             let sliderWidth = showsSystemSlider ? systemSliderWidth : 0
-            return max(sessionMinimumWidth, geometry.screenWidth - quotaWidth - 2 * systemControlWidth - sliderWidth - 44)
+            return max(compactCardWidth, geometry.screenWidth - quotaWidth - 2 * systemControlWidth - sliderWidth - 44)
         }
         let physicalWidthDelta = geometry.screenWidth
             - TouchBarGeometry.compactBaseline.screenWidth
@@ -563,10 +564,11 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             return item
         }
         if identifier == Self.primaryIdentifier || identifier == Self.secondaryIdentifier {
-            let view = RateMetricView()
+            let view = RateMetricView(compact: fullWidth)
             view.onTap = { [weak self] in self?.onManualRefresh?() }
             view.translatesAutoresizingMaskIntoConstraints = false
-            view.widthAnchor.constraint(equalToConstant: TouchBarLayout.rateWidth).isActive = true
+            view.widthAnchor.constraint(equalToConstant: fullWidth
+                ? TouchBarLayout.compactCardWidth : TouchBarLayout.rateWidth).isActive = true
             rateViews[identifier] = view
             item.visibilityPriority = identifier == Self.secondaryIdentifier ? .high : .low
             item.view = view
@@ -574,7 +576,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             return item
         }
         if identifier == Self.sessionIdentifier {
-            let view = SessionScrubberView()
+            let view = SessionScrubberView(compact: fullWidth)
             view.onTaskTap = { [weak self] session in
                 self?.openTask(session)
             }
@@ -583,7 +585,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             let width = view.widthAnchor.constraint(equalToConstant: resolvedWidth)
             width.priority = TouchBarLayout.sessionPreferredPriority
             view.widthAnchor.constraint(
-                greaterThanOrEqualToConstant: TouchBarLayout.sessionMinimumWidth
+                greaterThanOrEqualToConstant: fullWidth
+                    ? TouchBarLayout.compactCardWidth : TouchBarLayout.sessionMinimumWidth
             ).isActive = true
             width.isActive = true
             textWidthConstraints[identifier] = width
@@ -680,12 +683,15 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     }
 
     private func resolvedSessionWidth() -> CGFloat {
-        TouchBarLayout.sessionWidth(
+        let available = TouchBarLayout.sessionWidth(
             primaryAvailable: isPrimaryAvailable,
             geometry: geometryReader.read(),
             fullWidth: fullWidth,
             showsSystemSlider: activeSystemLevel != nil
         )
+        guard fullWidth else { return available }
+        let contentWidth = CGFloat(max(1, displayedSessions.count)) * TouchBarLayout.compactCardWidth
+        return min(available, contentWidth)
     }
 
     private func handleControlStripRestore() {
@@ -733,7 +739,7 @@ private final class RateMetricView: NSStackView {
     private let progress = ProgressTrackView()
     var onTap: (@MainActor @Sendable () -> Void)?
 
-    init() {
+    init(compact: Bool) {
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -742,10 +748,11 @@ private final class RateMetricView: NSStackView {
         alignment = .leading
         let header = NSStackView(views: [nameLabel, resetLabel, percentLabel, staleLabel])
         header.orientation = .horizontal
-        header.spacing = 5
+        header.spacing = compact ? 4 : 5
         header.distribution = .fill
         resetLabel.textColor = .secondaryLabelColor
         resetLabel.font = .systemFont(ofSize: 9, weight: .regular)
+        resetLabel.lineBreakMode = .byTruncatingTail
         nameLabel.font = .systemFont(ofSize: 10, weight: .semibold)
         percentLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         staleLabel.font = .monospacedSystemFont(ofSize: 11, weight: .bold)
@@ -754,7 +761,10 @@ private final class RateMetricView: NSStackView {
         resetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addArrangedSubview(header)
         addArrangedSubview(progress)
-        header.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
+        let headerWidth = compact
+            ? header.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor)
+            : header.widthAnchor.constraint(equalTo: widthAnchor)
+        headerWidth.isActive = true
         progress.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         progress.heightAnchor.constraint(equalToConstant: 5).isActive = true
         addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(handleTap)))
@@ -814,13 +824,21 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
     private var focusedSessionID: String?
     private var viewportWidth = TouchBarLayout.sessionMinimumWidth
     private var visibleCardCount = 1
+    private let compact: Bool
     var onTaskTap: ((SessionCardViewModel) -> Void)?
 
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
+    init(compact: Bool) {
+        self.compact = compact
+        super.init(frame: .zero)
         dataSource = self
         delegate = self
-        scrubberLayout = NSScrubberProportionalLayout(numberOfVisibleItems: 1)
+        if compact {
+            let layout = NSScrubberFlowLayout()
+            layout.itemSize = NSSize(width: TouchBarLayout.compactCardWidth, height: 30)
+            scrubberLayout = layout
+        } else {
+            scrubberLayout = NSScrubberProportionalLayout(numberOfVisibleItems: 1)
+        }
         mode = .free
         itemAlignment = .leading
         isContinuous = false
@@ -872,6 +890,7 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
     }
 
     func setViewportWidth(_ width: CGFloat) {
+        guard !compact else { return }
         // The geometry estimate is useful before attachment; once laid out,
         // only the actual allocation can tell us how many readable cards fit.
         let allocatedWidth = bounds.width > 0 ? bounds.width : width
@@ -882,6 +901,7 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
     }
 
     private func updateVisibleCardCount() -> Bool {
+        guard !compact else { return false }
         let count = TouchBarLayout.visibleSessionCardCount(
             sessionWidth: viewportWidth,
             sessionCount: models.count
@@ -910,6 +930,7 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
         ) as? SessionScrubberItemView else {
             return SessionScrubberItemView(frame: .zero)
         }
+        if compact { item.useCompactWidth() }
         item.apply(models[index])
         item.onTaskTap = onTaskTap
         return item
@@ -945,6 +966,10 @@ private final class SessionScrubberItemView: NSScrubberItemView {
 
     required init?(coder: NSCoder) { nil }
 
+    func useCompactWidth() {
+        card.useCompactWidth()
+    }
+
     func apply(_ model: SessionCardViewModel) {
         card.apply(model)
     }
@@ -964,14 +989,16 @@ private final class SessionCardView: NSView {
     private let details = NSStackView()
     private let separator = NSBox()
     private var representedModel: SessionCardViewModel?
+    private lazy var minimumWidth = widthAnchor.constraint(
+        greaterThanOrEqualToConstant: TouchBarLayout.sessionCardMinimumWidth
+    )
+    private lazy var contextTrackWidth = contextProgress.widthAnchor.constraint(equalToConstant: 38)
     var onTaskTap: ((SessionCardViewModel) -> Void)?
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(
-            greaterThanOrEqualToConstant: TouchBarLayout.sessionCardMinimumWidth
-        ).isActive = true
+        minimumWidth.isActive = true
         heightAnchor.constraint(equalToConstant: 30).isActive = true
 
         stateLabel.font = .monospacedSystemFont(ofSize: 8, weight: .bold)
@@ -1034,7 +1061,7 @@ private final class SessionCardView: NSView {
             content.centerYAnchor.constraint(equalTo: centerYAnchor),
             header.widthAnchor.constraint(equalTo: content.widthAnchor),
             details.widthAnchor.constraint(equalTo: content.widthAnchor),
-            contextProgress.widthAnchor.constraint(equalToConstant: 38),
+            contextTrackWidth,
             contextProgress.heightAnchor.constraint(equalToConstant: 4),
             separator.trailingAnchor.constraint(equalTo: trailingAnchor),
             separator.topAnchor.constraint(equalTo: topAnchor, constant: 3),
@@ -1051,6 +1078,13 @@ private final class SessionCardView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func useCompactWidth() {
+        minimumWidth.constant = TouchBarLayout.compactCardWidth - 8
+        contextTrackWidth.constant = 12
+        details.spacing = 2
+        modelLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
 
     override func accessibilityPerformPress() -> Bool {
         guard let representedModel,

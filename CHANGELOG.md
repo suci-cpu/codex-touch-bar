@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Use equally wide, compact quota and session cards on the full-width Touch Bar.
 - Show brightness and volume as thumb-free tracks with Chinese labels.
 
 ### Fixed
