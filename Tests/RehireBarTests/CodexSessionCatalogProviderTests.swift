@@ -1036,7 +1036,7 @@ final class CodexSessionCatalogProviderTests: XCTestCase {
         XCTAssertFalse(byHost[pairedHost]?.hostName?.contains("environment-secret") ?? true)
     }
 
-    func testExpiredRuntimeDropsActiveStateAndContextBeforeModelMetadata() async throws {
+    func testExpiredRuntimeDropsActiveStateAndRetainsRecordedContextAndModel() async throws {
         let root = FileManager.default.temporaryDirectory
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -1071,8 +1071,8 @@ final class CodexSessionCatalogProviderTests: XCTestCase {
         XCTAssertEqual(session.executionState, .unknown)
         XCTAssertNil(session.activeSince)
         XCTAssertFalse(session.isCompactingContext)
-        XCTAssertEqual(session.contextWindow, 0)
-        XCTAssertEqual(session.usedTokens, 0)
+        XCTAssertEqual(session.contextWindow, 100_000)
+        XCTAssertEqual(session.usedTokens, 90_000)
         XCTAssertEqual(session.model, "gpt-5.6-sol")
     }
 
@@ -1106,7 +1106,7 @@ final class CodexSessionCatalogProviderTests: XCTestCase {
         XCTAssertTrue(session.isRemote)
     }
 
-    func testPersistedModelMetadataExpiresInsteadOfLivingForever() async throws {
+    func testPersistedModelMetadataRemainsAvailableWithoutARecentTurn() async throws {
         let root = FileManager.default.temporaryDirectory
             .appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -1137,9 +1137,9 @@ final class CodexSessionCatalogProviderTests: XCTestCase {
         ).fetchSessions()
         let session = try XCTUnwrap(sessions.first)
 
-        XCTAssertNil(session.model)
-        XCTAssertNil(session.effort)
-        XCTAssertNil(session.modelObservedAt)
+        XCTAssertEqual(session.model, "gpt-old")
+        XCTAssertEqual(session.effort, "high")
+        XCTAssertEqual(session.modelObservedAt, Date(timeIntervalSince1970: 100))
     }
 
     func testPendingApprovalMatchesTheExactHostIdentity() async throws {

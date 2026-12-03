@@ -17,7 +17,7 @@ The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
 ## Read the status groups
 
 - `5H` and `7D` — only the quota windows the account actually provides, with remaining percentage and reset time. A separate yellow dot means the value is stale.
-- Session scrubber — local and remote tasks are shown side by side, each with the same width as a quota card. Swipe horizontally for cards beyond the visible area. Each card shows state and task identity first, then elapsed time, compact model/effort, context progress, and percentage when those values are available.
+- Session scrubber — local and remote tasks share the available session area, with up to six complete cards. Swipe horizontally for cards beyond the visible area. Each card shows state and task identity first, then the recorded time, model/effort, and context percentage whenever available. Time counts up from a verified current start, or shows the latest recorded turn duration.
 
 Quota windows are identified by duration, not response order. If the account plan exposes only one window, the missing window takes no Touch Bar space. A `--` value means the helper could not obtain a current or eligible cached value.
 
@@ -58,7 +58,7 @@ not replace a running task's card or scroll the monitoring viewport to the focus
 task. Background tasks continue to be sampled independently, including tasks
 outside the visible area. When another app becomes frontmost, monitoring continues.
 
-When a remote connection is interrupted, each task on that host shows `SYNC`. A context percentage is retained only while its last owner snapshot remains inside the bounded context freshness window; stale or missing token/context data hides the whole context block rather than showing a made-up value.
+When a remote connection is interrupted, task state falls back to `SYNC`. Cards may still show the last recorded model, context percentage, and duration. A missing field stays empty.
 
 When Desktop IPC cannot supply live status for a recently active managed SSH host, RehireBar uses the existing SSH alias to read recent session records. This fallback requires a trusted host key, noninteractive SSH authentication, and Python 3 on the remote host. It reads lifecycle, model, and token metadata and batches it by host. Fresh observations can update a task while Desktop is synchronizing.
 

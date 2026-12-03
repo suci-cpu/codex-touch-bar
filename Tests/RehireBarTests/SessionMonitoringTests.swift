@@ -96,8 +96,8 @@ final class SessionMonitoringTests: XCTestCase {
 
         XCTAssertEqual(status.session?.executionState, .unknown)
         XCTAssertNil(status.session?.activeSince)
-        XCTAssertEqual(status.session?.contextWindow, 0)
-        XCTAssertNil(status.session?.model)
+        XCTAssertEqual(status.session?.contextWindow, oldTask.contextWindow)
+        XCTAssertEqual(status.session?.model, oldTask.model)
     }
 
     func testBurstOfFileRefreshesDoesNotFloodRuntimeDiscovery() async throws {

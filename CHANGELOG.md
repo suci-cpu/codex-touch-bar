@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Distribute the session area across up to six whole cards.
+- Remove the remote tag and show recorded duration, model, and context in every session state.
 - Sort cards by actual session activity by default, including managed SSH rollout activity.
 - Use equally wide, compact quota and session cards on the full-width Touch Bar.
 - Show brightness and volume as thumb-free tracks with Chinese labels.

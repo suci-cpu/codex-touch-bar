@@ -126,22 +126,8 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                 } else {
                     state = Self.safePersistedState(local, stateIsFresh: localStateIsFresh)
                 }
-                let hasFreshLocalContext = local.map {
-                    referenceDate.timeIntervalSince($0.observedAt)
-                        <= SessionEvidenceFreshness.persistedContext
-                } ?? false
                 let localModelAt = local?.modelObservedAt ?? local?.observedAt
-                let localModelIsFresh = localModelAt.map {
-                    referenceDate.timeIntervalSince($0) <= SessionEvidenceFreshness.runtimeModel
-                } ?? false
-                let metadataModelIsFresh = metadata != nil
-                    && referenceDate.timeIntervalSince(row.sourceUpdatedAt)
-                        <= SessionEvidenceFreshness.runtimeModel
-                let useLocalModel = localModelIsFresh && local?.model != nil
-                let model = useLocalModel
-                    ? local?.model : (metadataModelIsFresh ? metadata?.model : nil)
-                let effort = useLocalModel
-                    ? local?.effort : (metadataModelIsFresh ? metadata?.effort : nil)
+                let useLocalModel = local?.model != nil
                 let title = row.title.trimmingCharacters(in: .whitespacesAndNewlines)
                 return CatalogSession(
                     row: row,
@@ -149,11 +135,11 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                         sessionID: local?.sessionID ?? row.threadID,
                         threadID: row.threadID,
                         title: title.isEmpty ? nil : title,
-                        usedTokens: hasFreshLocalContext ? (local?.usedTokens ?? 0) : 0,
-                        contextWindow: hasFreshLocalContext ? (local?.contextWindow ?? 0) : 0,
-                        model: model,
-                        effort: effort,
-                        serviceTier: localModelIsFresh ? local?.serviceTier : nil,
+                        usedTokens: local?.usedTokens ?? 0,
+                        contextWindow: local?.contextWindow ?? 0,
+                        model: local?.model ?? metadata?.model,
+                        effort: local?.effort ?? metadata?.effort,
+                        serviceTier: local?.serviceTier,
                         observedAt: lastActivity,
                         lastActivityAt: [
                             local?.lastActivityAt,
@@ -161,12 +147,10 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                                 && row.sourceRecencyAt <= referenceDate.addingTimeInterval(5)
                                 ? row.sourceRecencyAt : nil,
                         ].compactMap { $0 }.max(),
-                        contextObservedAt: hasFreshLocalContext
-                            ? local?.contextObservedAt : nil,
-                        modelObservedAt: useLocalModel
-                            ? localModelAt
-                            : (metadataModelIsFresh ? row.sourceUpdatedAt : nil),
+                        contextObservedAt: local?.contextObservedAt,
+                        modelObservedAt: useLocalModel ? localModelAt : (metadata != nil ? row.sourceUpdatedAt : nil),
                         activeSince: local?.activeSince,
+                        lastTurnDuration: local?.lastTurnDuration,
                         isCompactingContext: local?.isCompactingContext ?? false,
                         projectName: Self.projectName(from: row.cwd),
                         projectID: row.projectID ?? row.cwd,
@@ -300,8 +284,9 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         let missingSSH = statusMerged.enumerated().compactMap { index, session -> TaskIdentity? in
             guard session.row.hostKind == .ssh, recentSSHHosts.contains(session.row.hostID) else { return nil }
             if let snapshot = runtimeByIndex[index],
-               let state = snapshot.executionState, state != .unknown, state != .syncing,
-               referenceDate.timeIntervalSince(snapshot.observedAt) <= SessionEvidenceFreshness.runtimeState {
+               Self.hasFreshState(snapshot, now: referenceDate),
+               snapshot.model != nil, (snapshot.contextWindow ?? 0) > 0,
+               (snapshot.activeSince != nil || snapshot.lastTurnDuration != nil) {
                 return nil
             }
             return session.row.identity
@@ -312,19 +297,22 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                 && referenceDate.timeIntervalSince($0.observedAt) <= SessionEvidenceFreshness.runtimeState
         }.map(\.identity))
         let runtimeMerged = statusMerged.enumerated().map { index, session in
-            if let fallback = sshSnapshots[session.row.identity] {
-                return CatalogSession(row: session.row, snapshot: Self.merging(
-                    runtime: fallback, into: session.snapshot, now: referenceDate
-                ))
+            let owner = runtimeByIndex[index].flatMap { $0.identity == session.row.identity ? $0 : nil }
+            let fallback = sshSnapshots[session.row.identity]
+            let useOwnerState = owner.map { Self.hasFreshState($0, now: referenceDate) } == true
+            let base = fallback.map {
+                Self.merging(runtime: $0, into: session.snapshot,
+                             now: referenceDate, allowsRuntimeState: !useOwnerState)
+            } ?? session.snapshot
+            guard let runtime = owner, fallback == nil || useOwnerState else {
+                return CatalogSession(row: session.row, snapshot: base)
             }
-            guard let runtime = runtimeByIndex[index], runtime.identity == session.row.identity
-            else { return session }
             // Reconnection invalidates cached runtime evidence as well as log events.
             let afterRecovery = !session.row.hostKind.isRemote
                 || runtime.observedAt >= (latestHostStatus[session.row.hostID]?.updatedAt ?? .distantPast)
             return CatalogSession(
                 row: session.row,
-                snapshot: Self.merging(runtime: runtime, into: session.snapshot,
+                snapshot: Self.merging(runtime: runtime, into: base,
                                        now: now(), allowsRuntimeState: afterRecovery)
             )
         }
@@ -393,7 +381,8 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             lastActivityAt: [snapshot.lastActivityAt, status.activeSince].compactMap { $0 }.max(),
             contextObservedAt: snapshot.contextObservedAt,
             modelObservedAt: snapshot.modelObservedAt,
-            activeSince: status.executionState == .working ? status.activeSince : nil,
+            activeSince: status.executionState.tracksElapsedTime ? (status.activeSince ?? snapshot.activeSince) : nil,
+            lastTurnDuration: snapshot.lastTurnDuration,
             isCompactingContext: snapshot.isCompactingContext,
             projectName: snapshot.projectName,
             projectID: snapshot.projectID,
@@ -412,6 +401,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         stateIsFresh: Bool
     ) -> SessionExecutionState {
         guard let state = snapshot?.executionState else { return .unknown }
+        if state == .error, snapshot?.lastTurnDuration != nil { return state }
         if requiresFreshTurnEvidence(state), !stateIsFresh { return .unknown }
         return state
     }
@@ -423,6 +413,11 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         }
     }
 
+    private static func hasFreshState(_ snapshot: CodexDesktopThreadSnapshot, now: Date) -> Bool {
+        guard let state = snapshot.executionState, state != .unknown, state != .syncing else { return false }
+        return now.timeIntervalSince(snapshot.observedAt) <= SessionEvidenceFreshness.runtimeState
+    }
+
     private static func merging(
         runtime: CodexDesktopThreadSnapshot,
         into snapshot: CurrentSessionSnapshot,
@@ -430,9 +425,13 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         allowsRuntimeState: Bool = true
     ) -> CurrentSessionSnapshot {
         let runtimeAge = max(0, now.timeIntervalSince(runtime.observedAt))
-        let hasContext = runtimeAge <= SessionEvidenceFreshness.runtimeContext
-            && (runtime.contextWindow ?? 0) > 0 && (runtime.usedTokens ?? -1) >= 0
-        let hasModel = runtimeAge <= SessionEvidenceFreshness.runtimeModel
+        let contextAt = runtime.contextObservedAt ?? runtime.observedAt
+        let modelAt = runtime.modelObservedAt
+            ?? (runtime.source == .sshRollout ? runtime.lastActivityAt ?? .distantPast : runtime.observedAt)
+        let hasContext = (runtime.contextWindow ?? 0) > 0 && (runtime.usedTokens ?? -1) >= 0
+            && contextAt >= (snapshot.contextObservedAt ?? .distantPast)
+        let hasModel = (runtime.model != nil || runtime.effort != nil || runtime.serviceTier != nil)
+            && modelAt >= (snapshot.modelObservedAt ?? .distantPast)
         let runtimeCanSupplyState = allowsRuntimeState && snapshot.executionState != .waiting
             && runtime.executionState != nil
             && runtimeAge <= SessionEvidenceFreshness.runtimeState
@@ -442,7 +441,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             : snapshot.executionState
         // The current turn start is activity evidence even after the launch
         // log ages out. Polling the runtime never advances that timestamp.
-        let runtimeTurnStart = runtimeCanSupplyState && executionState == .working
+        let runtimeTurnStart = runtimeAge <= SessionEvidenceFreshness.runtimeState && executionState.tracksElapsedTime
             ? runtime.activeSince : nil
         let runtimeActivity = runtime.lastActivityAt.flatMap { $0 <= now.addingTimeInterval(5) ? $0 : nil }
         return CurrentSessionSnapshot(
@@ -454,16 +453,15 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             model: hasModel ? (runtime.model ?? snapshot.model) : snapshot.model,
             effort: hasModel ? (runtime.effort ?? snapshot.effort) : snapshot.effort,
             // A fresh Desktop snapshot may explicitly clear the current tier.
-            serviceTier: hasModel ? runtime.serviceTier : snapshot.serviceTier,
+            serviceTier: hasModel || (runtime.source == .desktopOwnerIPC
+                && runtimeAge <= SessionEvidenceFreshness.runtimeModel) ? runtime.serviceTier : snapshot.serviceTier,
             observedAt: max(snapshot.observedAt, runtime.observedAt),
             lastActivityAt: [snapshot.lastActivityAt, runtimeTurnStart, runtimeActivity].compactMap { $0 }.max(),
-            contextObservedAt: hasContext
-                ? runtime.observedAt : snapshot.contextObservedAt,
-            modelObservedAt: hasModel && (
-                runtime.model != nil || runtime.effort != nil || runtime.serviceTier != nil
-            ) ? runtime.observedAt : snapshot.modelObservedAt,
-            activeSince: executionState == .working
+            contextObservedAt: hasContext ? contextAt : snapshot.contextObservedAt,
+            modelObservedAt: hasModel ? modelAt : snapshot.modelObservedAt,
+            activeSince: executionState.tracksElapsedTime
                 ? (runtimeTurnStart ?? snapshot.activeSince) : nil,
+            lastTurnDuration: runtime.lastTurnDuration ?? snapshot.lastTurnDuration,
             isCompactingContext: runtimeCanSupplyState
                 ? (runtime.isCompactingContext ?? false) : snapshot.isCompactingContext,
             projectName: snapshot.projectName,
@@ -517,6 +515,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             contextObservedAt: snapshot.contextObservedAt,
             modelObservedAt: snapshot.modelObservedAt,
             activeSince: nil,
+            lastTurnDuration: snapshot.lastTurnDuration,
             isCompactingContext: false,
             projectName: snapshot.projectName,
             projectID: snapshot.projectID,

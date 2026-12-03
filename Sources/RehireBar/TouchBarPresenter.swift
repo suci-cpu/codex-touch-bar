@@ -29,6 +29,7 @@ enum TouchBarLayout {
     // 180pt readable content surface at the narrowest supported viewport.
     static let sessionCardMinimumWidth: CGFloat = 180
     static let maximumVisibleSessionCards = 4
+    static let maximumFullWidthSessionCards = 6
     // Baseline measured on a 1004pt Touch Bar with two compact Control Strip
     // controls and only the 7D quota. It consumes the previously unused center
     // span so three readable task cards remain visible at once.
@@ -94,10 +95,14 @@ enum TouchBarLayout {
         return max(sessionMinimumWidth, proposed)
     }
 
-    static func visibleSessionCardCount(sessionWidth: CGFloat, sessionCount: Int) -> Int {
+    static func visibleSessionCardCount(
+        sessionWidth: CGFloat, sessionCount: Int, compact: Bool = false
+    ) -> Int {
         guard sessionCount > 0 else { return 1 }
-        let capacity = max(1, Int(floor(sessionWidth / sessionMinimumWidth)))
-        return min(sessionCount, maximumVisibleSessionCards, capacity)
+        let minimum = compact ? compactCardWidth : sessionMinimumWidth
+        let limit = compact ? maximumFullWidthSessionCards : maximumVisibleSessionCards
+        let capacity = max(1, Int(floor(sessionWidth / minimum)))
+        return min(sessionCount, limit, capacity)
     }
 }
 
@@ -142,12 +147,12 @@ struct SessionCardViewModel: Equatable {
     var modelEffortText: String?
     let isFastMode: Bool
     let elapsedText: String?
+    let isCurrentElapsedTime: Bool
     let contextPercent: Int?
     let contextProgress: Double?
     let isCompactingContext: Bool
     let state: SessionExecutionState
     let stateText: String
-    let remoteText: String?
 }
 
 struct TouchBarStatusViewModel {
@@ -198,9 +203,7 @@ struct TouchBarStatusViewModel {
         let title = session.title?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         let projectName = session.projectName?
             .trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-        // Local and remote cards share one information hierarchy. A task title is
-        // always the primary identity; the project is only a fallback when the
-        // title is unavailable. Remote origin is conveyed separately by the tag.
+        // A task title is the primary identity, with the project as a fallback.
         let taskText = title ?? projectName ?? "Task"
         let percent = contextPercent(used: session.usedTokens, window: session.contextWindow)
         let stateText: String
@@ -234,12 +237,12 @@ struct TouchBarStatusViewModel {
             ),
             isFastMode: session.isFastMode,
             elapsedText: elapsedText(for: session, now: now),
+            isCurrentElapsedTime: session.executionState.tracksElapsedTime && session.activeSince != nil,
             contextPercent: percent,
             contextProgress: percent.map { Double($0) / 100 },
             isCompactingContext: session.isCompactingContext,
             state: session.executionState,
-            stateText: stateText,
-            remoteText: session.isRemote ? "REMOTE" : nil
+            stateText: stateText
         )
     }
 
@@ -247,9 +250,13 @@ struct TouchBarStatusViewModel {
         for session: CurrentSessionSnapshot,
         now: Date
     ) -> String? {
-        guard session.executionState == .working,
-              let activeSince = session.activeSince else { return nil }
-        let seconds = max(0, Int(now.timeIntervalSince(activeSince)))
+        let elapsed: TimeInterval?
+        if session.executionState.tracksElapsedTime, let start = session.activeSince {
+            elapsed = max(0, now.timeIntervalSince(start))
+        } else {
+            elapsed = session.lastTurnDuration
+        }
+        guard let elapsed, let seconds = Int(exactly: elapsed.rounded(.down)) else { return nil }
         if seconds < 60 { return "\(seconds)s" }
         if seconds < 3_600 { return "\(seconds / 60)m\(seconds % 60)s" }
         return "\(seconds / 3_600)h\((seconds % 3_600) / 60)m"
@@ -836,13 +843,7 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
         super.init(frame: .zero)
         dataSource = self
         delegate = self
-        if compact {
-            let layout = NSScrubberFlowLayout()
-            layout.itemSize = NSSize(width: TouchBarLayout.compactCardWidth, height: 30)
-            scrubberLayout = layout
-        } else {
-            scrubberLayout = NSScrubberProportionalLayout(numberOfVisibleItems: 1)
-        }
+        scrubberLayout = NSScrubberProportionalLayout(numberOfVisibleItems: 1)
         mode = .free
         itemAlignment = .leading
         isContinuous = false
@@ -894,21 +895,21 @@ private final class SessionScrubberView: NSScrubber, NSScrubberDataSource, NSScr
     }
 
     func setViewportWidth(_ width: CGFloat) {
-        guard !compact else { return }
         // The geometry estimate is useful before attachment; once laid out,
         // only the actual allocation can tell us how many readable cards fit.
         let allocatedWidth = bounds.width > 0 ? bounds.width : width
-        viewportWidth = max(TouchBarLayout.sessionMinimumWidth, allocatedWidth)
+        let minimum = compact ? TouchBarLayout.compactCardWidth : TouchBarLayout.sessionMinimumWidth
+        viewportWidth = max(minimum, allocatedWidth)
         guard updateVisibleCardCount() else { return }
         reloadData()
         refocusCurrentThread()
     }
 
     private func updateVisibleCardCount() -> Bool {
-        guard !compact else { return false }
         let count = TouchBarLayout.visibleSessionCardCount(
             sessionWidth: viewportWidth,
-            sessionCount: models.count
+            sessionCount: models.count,
+            compact: compact
         )
         guard count != visibleCardCount else { return false }
         visibleCardCount = count
@@ -984,7 +985,6 @@ private final class SessionCardView: NSView {
     private let dot = StatusDotView()
     private let stateLabel = NSTextField(labelWithString: "")
     private let taskLabel = NSTextField(labelWithString: "")
-    private let remoteLabel = NSTextField(labelWithString: "")
     private let elapsedLabel = NSTextField(labelWithString: "")
     private let fastModeIcon = NSImageView()
     private let modelLabel = NSTextField(labelWithString: "")
@@ -1010,10 +1010,6 @@ private final class SessionCardView: NSView {
         taskLabel.font = .systemFont(ofSize: 9, weight: .semibold)
         taskLabel.lineBreakMode = .byTruncatingTail
         taskLabel.identifier = NSUserInterfaceItemIdentifier("codex.task-name")
-        remoteLabel.font = .monospacedSystemFont(ofSize: 7, weight: .bold)
-        remoteLabel.textColor = .systemCyan
-        remoteLabel.alignment = .right
-        remoteLabel.identifier = NSUserInterfaceItemIdentifier("codex.remote-tag")
         elapsedLabel.font = .monospacedDigitSystemFont(ofSize: 8, weight: .medium)
         elapsedLabel.textColor = .secondaryLabelColor
         elapsedLabel.identifier = NSUserInterfaceItemIdentifier("codex.task-elapsed")
@@ -1039,7 +1035,7 @@ private final class SessionCardView: NSView {
         contextProgress.fillColor = .systemBlue
         contextProgress.identifier = NSUserInterfaceItemIdentifier("codex.task-context-progress")
 
-        let header = NSStackView(views: [dot, stateLabel, taskLabel, remoteLabel])
+        let header = NSStackView(views: [dot, stateLabel, taskLabel])
         header.orientation = .horizontal
         header.alignment = .centerY
         header.spacing = 4
@@ -1073,7 +1069,6 @@ private final class SessionCardView: NSView {
             separator.widthAnchor.constraint(equalToConstant: 1),
         ])
         taskLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        remoteLabel.setContentHuggingPriority(.required, for: .horizontal)
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         modelLabel.setContentHuggingPriority(.required, for: .horizontal)
         contextLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -1102,8 +1097,6 @@ private final class SessionCardView: NSView {
         stateLabel.stringValue = model.stateText
         taskLabel.stringValue = model.taskText
         taskLabel.toolTip = model.taskText
-        remoteLabel.stringValue = model.remoteText ?? ""
-        remoteLabel.isHidden = model.remoteText == nil
         elapsedLabel.stringValue = model.elapsedText ?? ""
         elapsedLabel.isHidden = model.elapsedText == nil
         modelLabel.stringValue = model.modelEffortText ?? ""
@@ -1131,9 +1124,8 @@ private final class SessionCardView: NSView {
             [
                 model.openURL == nil ? nil : "Open task",
                 model.taskText,
-                model.remoteText,
                 model.stateText,
-                model.elapsedText.map { "running for \($0)" },
+                model.elapsedText.map { model.isCurrentElapsedTime ? "current turn elapsed \($0)" : "last turn took \($0)" },
                 model.modelEffortText.map { "model and effort \($0)" },
                 model.isFastMode ? "fast mode" : nil,
                 model.contextPercent.map { "context \($0) percent" },

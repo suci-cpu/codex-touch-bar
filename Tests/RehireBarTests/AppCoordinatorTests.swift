@@ -148,8 +148,8 @@ final class AppCoordinatorTests: XCTestCase {
         XCTAssertEqual(presenter.representCount, restoreCount)
         now = now.addingTimeInterval(300)
         scheduler.fireHealthCheck()
-        XCTAssertNil(presenter.statuses.last?.session?.model)
-        XCTAssertEqual(presenter.statuses.last?.session?.contextWindow, 0)
+        XCTAssertEqual(presenter.statuses.last?.session?.model, "example")
+        XCTAssertEqual(presenter.statuses.last?.session?.contextWindow, 100)
         XCTAssertEqual(presenter.representCount, restoreCount)
         coordinator.stop()
     }

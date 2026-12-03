@@ -130,7 +130,8 @@ struct CurrentSessionProvider: SessionFetching, Sendable {
             }
             switch runtimeType {
             case "task_complete":
-                return .init(state: .idle, observedAt: event.timestamp, activeSince: nil)
+                return .init(state: event.payload.hasError ? .error : .idle,
+                             observedAt: event.timestamp, activeSince: nil)
             case "task_started":
                 return .init(
                     state: .working,
@@ -172,6 +173,7 @@ struct SessionSnapshotAccumulator {
     private var latestToken: SessionTokenEvent?
     private var runtime: SessionRuntimeObservation?
     private var taskStartedAt: Date?
+    private var lastTurnDuration: TimeInterval?
     private var pendingAttentionCalls = Set<String>()
 
     mutating func consume(_ data: Data) {
@@ -181,40 +183,36 @@ struct SessionSnapshotAccumulator {
     }
 
     func snapshot(in candidate: SafeSessionCandidate) -> CurrentSessionSnapshot? {
-        guard let token = latestToken,
-              token.payload.info.lastTokenUsage.totalTokens >= 0,
-              token.payload.info.modelContextWindow > 0 else { return nil }
-        let context = metadata
-            .filter { $0.timestamp <= token.timestamp }
-            .max(by: { $0.timestamp < $1.timestamp })
-        let appliedSettings = settings
-            .filter { $0.timestamp <= token.timestamp }
-            .max(by: { $0.timestamp < $1.timestamp })
-        // Tier describes the current selection, independently of the last token
-        // count. A newer context/settings record with no tier clears old fast mode.
-        let latestContext = metadata.max(by: { $0.timestamp < $1.timestamp })
-        let latestSettings = settings.max(by: { $0.timestamp < $1.timestamp })
+        let token = latestToken.flatMap {
+            $0.payload.info.lastTokenUsage.totalTokens >= 0 && $0.payload.info.modelContextWindow > 0 ? $0 : nil
+        }
+        let context = metadata.max(by: { $0.timestamp < $1.timestamp })
+        let appliedSettings = settings.max(by: { $0.timestamp < $1.timestamp })
+        guard token != nil || runtime != nil || context != nil || appliedSettings != nil else { return nil }
+        let modelObservedAt = [context?.timestamp, appliedSettings?.timestamp].compactMap { $0 }.max()
         let serviceTier: String?
-        if let latestSettings,
-           latestSettings.timestamp >= (latestContext?.timestamp ?? .distantPast) {
-            serviceTier = latestSettings.payload.threadSettings.serviceTier
+        if let appliedSettings, appliedSettings.timestamp >= (context?.timestamp ?? .distantPast) {
+            serviceTier = appliedSettings.payload.threadSettings.serviceTier
         } else {
-            serviceTier = latestContext?.payload.serviceTier
+            serviceTier = context?.payload.serviceTier
         }
         return CurrentSessionSnapshot(
             sessionID: candidate.file.path,
             threadID: CurrentSessionProvider.normalizedThreadID(identity)
                 ?? CurrentSessionProvider.threadID(inRolloutFilename: candidate.file),
-            usedTokens: token.payload.info.lastTokenUsage.totalTokens,
-            contextWindow: token.payload.info.modelContextWindow,
+            usedTokens: token?.payload.info.lastTokenUsage.totalTokens ?? 0,
+            contextWindow: token?.payload.info.modelContextWindow ?? 0,
             model: context?.payload.model ?? appliedSettings?.payload.threadSettings.model,
             effort: context?.payload.effort
                 ?? context?.payload.collaborationMode?.settings?.reasoningEffort
                 ?? appliedSettings?.payload.threadSettings.reasoningEffort,
             serviceTier: serviceTier,
-            observedAt: token.timestamp,
-            lastActivityAt: [token.timestamp, runtime?.observedAt].compactMap { $0 }.max(),
+            observedAt: token?.timestamp ?? runtime?.observedAt ?? modelObservedAt ?? .distantPast,
+            lastActivityAt: [token?.timestamp, runtime?.observedAt].compactMap { $0 }.max(),
+            contextObservedAt: token?.timestamp,
+            modelObservedAt: modelObservedAt,
             activeSince: runtime?.activeSince,
+            lastTurnDuration: lastTurnDuration,
             executionStateObservedAt: runtime?.observedAt,
             executionState: runtime?.state ?? .unknown
         )
@@ -275,7 +273,7 @@ struct SessionSnapshotAccumulator {
                CurrentSessionProvider.attentionToolNames.contains(name),
                let callID = event.payload.callID {
                 pendingAttentionCalls.insert(callID)
-                runtime = .init(state: .waiting, observedAt: event.timestamp, activeSince: nil)
+                runtime = .init(state: .waiting, observedAt: event.timestamp, activeSince: taskStartedAt)
                 return
             }
         }
@@ -284,8 +282,10 @@ struct SessionSnapshotAccumulator {
         switch runtimeType {
         case "task_complete":
             pendingAttentionCalls.removeAll()
+            lastTurnDuration = event.duration(since: taskStartedAt) ?? lastTurnDuration
             taskStartedAt = nil
-            runtime = .init(state: .idle, observedAt: event.timestamp, activeSince: nil)
+            runtime = .init(state: event.payload.hasError ? .error : .idle,
+                            observedAt: event.timestamp, activeSince: nil)
         case "task_started":
             pendingAttentionCalls.removeAll()
             taskStartedAt = event.timestamp
@@ -296,10 +296,13 @@ struct SessionSnapshotAccumulator {
             )
         case "task_failed", "stream_error", "turn_aborted", "error":
             pendingAttentionCalls.removeAll()
+            if runtimeType == "task_failed" || runtimeType == "turn_aborted" {
+                lastTurnDuration = event.duration(since: taskStartedAt) ?? lastTurnDuration
+            }
             taskStartedAt = nil
             runtime = .init(state: .error, observedAt: event.timestamp, activeSince: nil)
         case "request_user_input", "request_onboarding_input", "request_option_picker":
-            runtime = .init(state: .waiting, observedAt: event.timestamp, activeSince: nil)
+            runtime = .init(state: .waiting, observedAt: event.timestamp, activeSince: taskStartedAt)
         default:
             break
         }
@@ -322,6 +325,7 @@ private extension CurrentSessionSnapshot {
             contextObservedAt: contextObservedAt,
             modelObservedAt: modelObservedAt,
             activeSince: activeSince,
+            lastTurnDuration: lastTurnDuration,
             isCompactingContext: isCompactingContext,
             projectName: projectName,
             projectID: projectID,
@@ -437,14 +441,45 @@ private struct SessionRuntimeEvent: Decodable {
     let type: String
     let payload: Payload
 
+    func duration(since startedAt: Date?) -> TimeInterval? {
+        if let milliseconds = payload.durationMilliseconds, milliseconds.isFinite, milliseconds >= 0 {
+            return milliseconds / 1_000
+        }
+        func date(_ seconds: TimeInterval?) -> Date? {
+            seconds.flatMap { $0.isFinite && $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }
+        }
+        guard let start = date(payload.startedAt) ?? startedAt,
+              let end = date(payload.completedAt) ?? timestamp, end >= start else { return nil }
+        return end.timeIntervalSince(start)
+    }
+
     struct Payload: Decodable {
         let type: String?
         let name: String?
         let callID: String?
+        let durationMilliseconds: TimeInterval?
+        let startedAt: TimeInterval?
+        let completedAt: TimeInterval?
+        let hasError: Bool
 
         enum CodingKeys: String, CodingKey {
             case type, name
             case callID = "call_id"
+            case durationMilliseconds = "duration_ms"
+            case startedAt = "started_at"
+            case completedAt = "completed_at"
+            case error
+        }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            type = try values.decodeIfPresent(String.self, forKey: .type)
+            name = try values.decodeIfPresent(String.self, forKey: .name)
+            callID = try values.decodeIfPresent(String.self, forKey: .callID)
+            durationMilliseconds = try? values.decode(TimeInterval.self, forKey: .durationMilliseconds)
+            startedAt = try? values.decode(TimeInterval.self, forKey: .startedAt)
+            completedAt = try? values.decode(TimeInterval.self, forKey: .completedAt)
+            hasError = values.contains(.error) && (try? values.decodeNil(forKey: .error)) != true
         }
     }
 }

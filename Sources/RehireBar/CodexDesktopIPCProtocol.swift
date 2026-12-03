@@ -45,7 +45,10 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
     let executionState: SessionExecutionState?
     let isCompactingContext: Bool?
     let activeSince: Date?
+    let lastTurnDuration: TimeInterval?
     let lastActivityAt: Date?
+    let contextObservedAt: Date?
+    let modelObservedAt: Date?
 
     init(
         identity: TaskIdentity = TaskIdentity(hostID: "local", threadID: "unknown"),
@@ -59,7 +62,10 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
         executionState: SessionExecutionState?,
         isCompactingContext: Bool? = nil,
         activeSince: Date? = nil,
-        lastActivityAt: Date? = nil
+        lastTurnDuration: TimeInterval? = nil,
+        lastActivityAt: Date? = nil,
+        contextObservedAt: Date? = nil,
+        modelObservedAt: Date? = nil
     ) {
         self.identity = identity
         self.source = source
@@ -72,7 +78,10 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
         self.executionState = executionState
         self.isCompactingContext = isCompactingContext
         self.activeSince = activeSince
+        self.lastTurnDuration = lastTurnDuration
         self.lastActivityAt = lastActivityAt
+        self.contextObservedAt = contextObservedAt
+        self.modelObservedAt = modelObservedAt
     }
 }
 

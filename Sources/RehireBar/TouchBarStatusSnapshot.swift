@@ -165,6 +165,7 @@ private enum SessionSnapshotMerger {
             modelObservedAt: currentHasModel
                 ? current.modelObservedAt : match.modelObservedAt,
             activeSince: match.activeSince,
+            lastTurnDuration: match.lastTurnDuration,
             isCompactingContext: match.isCompactingContext,
             projectName: match.projectName,
             projectID: match.projectID,

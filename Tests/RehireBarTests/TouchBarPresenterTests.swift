@@ -23,21 +23,29 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(presenter.displayedItemIdentifiers, [TouchBarLayout.secondaryIdentifier] + expectedTail)
     }
 
-    func testFullWidthQuotaAndSessionCardsUseTheSameWidth() throws {
+    func testFullWidthKeepsQuotaWidthAndFitsSixWholeSessionCards() throws {
         let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
+        let sessions = (1...10).map {
+            CurrentSessionSnapshot(sessionID: "task-\($0)", usedTokens: 0, contextWindow: 0,
+                                   model: nil, effort: nil, observedAt: .now)
+        }
+        presenter.showStatus(.init(usage: nil, session: nil, sessions: sessions))
         let bar = NSTouchBar()
         let quota = try XCTUnwrap(presenter.touchBar(bar, makeItemForIdentifier: TouchBarLayout.secondaryIdentifier)
             as? NSCustomTouchBarItem)
         let sessions = try XCTUnwrap(presenter.touchBar(bar, makeItemForIdentifier: TouchBarLayout.sessionIdentifier)
             as? NSCustomTouchBarItem)
         let scrubber = try XCTUnwrap(sessions.view as? NSScrubber)
-        let layout = try XCTUnwrap(scrubber.scrubberLayout as? NSScrubberFlowLayout)
+        scrubber.setFrameSize(NSSize(width: 750, height: 30))
+        scrubber.layout()
+        let layout = try XCTUnwrap(scrubber.scrubberLayout as? NSScrubberProportionalLayout)
         let width = try XCTUnwrap(quota.view.constraints.first {
             $0.firstItem === quota.view && $0.firstAttribute == .width
                 && $0.relation == .equal && $0.secondItem == nil
         })
         XCTAssertEqual(width.constant, TouchBarLayout.compactCardWidth)
-        XCTAssertEqual(layout.itemSize.width, width.constant)
+        XCTAssertEqual(layout.numberOfVisibleItems, 6)
+        XCTAssertEqual(scrubber.itemAlignment, .leading)
     }
 
     func testSystemButtonsShowSwitchAndCloseTheirInlineSlider() throws {
@@ -818,7 +826,6 @@ final class TouchBarPresenterTests: XCTestCase {
 
         XCTAssertEqual(model.sessions.first?.taskText, "Room control")
         XCTAssertEqual(model.sessions.first?.stateText, "RUN")
-        XCTAssertEqual(model.sessions.first?.remoteText, "REMOTE")
         XCTAssertNil(model.sessions.first?.contextPercent)
         XCTAssertNil(model.sessions.first?.contextProgress)
         XCTAssertNil(model.sessions.first?.modelEffortText)
@@ -866,7 +873,6 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(cards.map(\.elapsedText), ["2m5s", "2m5s"])
         XCTAssertEqual(cards.map(\.modelEffortText), ["5.6S·XH", "5.6S·XH"])
         XCTAssertEqual(cards.map(\.contextPercent), [42, 42])
-        XCTAssertEqual(cards.map(\.remoteText), [nil, "REMOTE"])
     }
 
     func testRemoteTaskNameFallsBackWithoutChangingTheCardSchema() {
@@ -907,13 +913,12 @@ final class TouchBarPresenterTests: XCTestCase {
 
         XCTAssertEqual(cards.map(\.taskText), ["climate-agent", "Task"])
         XCTAssertEqual(cards.map(\.stateText), ["—", "—"])
-        XCTAssertEqual(cards.map(\.remoteText), ["REMOTE", "REMOTE"])
         XCTAssertTrue(cards.allSatisfy { $0.elapsedText == nil })
         XCTAssertTrue(cards.allSatisfy { $0.modelEffortText == nil })
         XCTAssertTrue(cards.allSatisfy { $0.contextPercent == nil })
     }
 
-    func testRemoteTagIsAdditiveAndMissingDetailsCollapseAsOneRow() throws {
+    func testRemoteCardShowsOnlyTheTitleAndStatusWhenNoDetailsWereRecorded() throws {
         let remote = CurrentSessionSnapshot(
             sessionID: "remote-session",
             threadID: "remote-thread",
@@ -946,20 +951,34 @@ final class TouchBarPresenterTests: XCTestCase {
         let taskName = try XCTUnwrap(
             allViews.first { $0.identifier?.rawValue == "codex.task-name" } as? NSTextField
         )
-        let remoteTag = try XCTUnwrap(
-            allViews.first { $0.identifier?.rawValue == "codex.remote-tag" } as? NSTextField
-        )
         let details = try XCTUnwrap(
             allViews.first { $0.identifier?.rawValue == "codex.task-details" }
         )
 
         XCTAssertEqual(taskName.stringValue, "分析网络问题")
-        XCTAssertEqual(remoteTag.stringValue, "REMOTE")
-        XCTAssertFalse(remoteTag.isHidden)
+        XCTAssertFalse(allViews.contains { $0.identifier?.rawValue == "codex.remote-tag" })
         XCTAssertTrue(details.isHidden)
         XCTAssertFalse(
             allViews.compactMap { ($0 as? NSTextField)?.stringValue }.contains("network-agent")
         )
+    }
+
+    func testAllStatesRenderRecordedDetailsAndOnlyUseVerifiedCurrentStart() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let states: [SessionExecutionState] = [.idle, .error, .syncing, .unknown, .waiting, .working]
+        let sessions = states.map { state in
+            CurrentSessionSnapshot(
+                sessionID: state.rawValue, usedTokens: 30, contextWindow: 100,
+                model: "gpt-5.6-sol", effort: "high", observedAt: now.addingTimeInterval(-500),
+                activeSince: state.tracksElapsedTime ? now.addingTimeInterval(-12) : nil,
+                lastTurnDuration: 72, executionState: state
+            )
+        }
+        let cards = TouchBarStatusViewModel(status: .init(usage: nil, session: nil, sessions: sessions), now: now).sessions
+        XCTAssertEqual(cards.map(\.modelEffortText), Array(repeating: "5.6S·H", count: states.count))
+        XCTAssertEqual(cards.map(\.contextPercent), Array(repeating: 30, count: states.count))
+        XCTAssertEqual(cards.map(\.elapsedText), ["1m12s", "1m12s", "1m12s", "1m12s", "12s", "12s"])
+        XCTAssertEqual(cards.map(\.isCurrentElapsedTime), [false, false, false, false, true, true])
     }
 
     func testLocalCardUsesTaskTitleInsteadOfOpaqueFolderAndShowsContextPercentage() {

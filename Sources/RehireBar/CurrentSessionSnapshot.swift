@@ -53,6 +53,8 @@ enum SessionExecutionState: String, Equatable, Sendable {
         case .error, .idle, .unknown: false
         }
     }
+
+    var tracksElapsedTime: Bool { self == .working || self == .waiting }
 }
 
 /// Monitoring order is independent of the foreground task and of polling times.
@@ -213,6 +215,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
     let contextObservedAt: Date?
     let modelObservedAt: Date?
     let activeSince: Date?
+    let lastTurnDuration: TimeInterval?
     let isCompactingContext: Bool
     let projectName: String?
     /// Scoped project identity used only for ordering, never to merge tasks.
@@ -242,6 +245,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         contextObservedAt: Date? = nil,
         modelObservedAt: Date? = nil,
         activeSince: Date? = nil,
+        lastTurnDuration: TimeInterval? = nil,
         isCompactingContext: Bool = false,
         projectName: String? = nil,
         projectID: String? = nil,
@@ -270,6 +274,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         self.modelObservedAt = model != nil || effort != nil || serviceTier != nil
             ? (modelObservedAt ?? observedAt) : nil
         self.activeSince = activeSince
+        self.lastTurnDuration = lastTurnDuration.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         self.isCompactingContext = isCompactingContext
         self.projectName = projectName
         self.projectID = projectID
@@ -306,18 +311,14 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         let stateExpired = activeState && !isFresh(
             executionStateObservedAt ?? observedAt, maximumAge: SessionEvidenceFreshness.turnState
         )
-        let contextIsFresh = isFresh(contextObservedAt, maximumAge: SessionEvidenceFreshness.persistedContext)
-        let modelIsFresh = isFresh(modelObservedAt, maximumAge: SessionEvidenceFreshness.runtimeModel)
         return .init(
             sessionID: sessionID, threadID: threadID, title: title,
-            usedTokens: contextIsFresh ? usedTokens : 0,
-            contextWindow: contextIsFresh ? contextWindow : 0,
-            model: modelIsFresh ? model : nil, effort: modelIsFresh ? effort : nil,
-            serviceTier: modelIsFresh ? serviceTier : nil, observedAt: observedAt,
+            usedTokens: usedTokens, contextWindow: contextWindow,
+            model: model, effort: effort, serviceTier: serviceTier, observedAt: observedAt,
             lastActivityAt: lastActivityAt,
-            contextObservedAt: contextIsFresh ? contextObservedAt : nil,
-            modelObservedAt: modelIsFresh ? modelObservedAt : nil,
+            contextObservedAt: contextObservedAt, modelObservedAt: modelObservedAt,
             activeSince: stateExpired ? nil : activeSince,
+            lastTurnDuration: lastTurnDuration,
             isCompactingContext: !stateExpired && isCompactingContext,
             projectName: projectName, projectID: projectID, hostName: hostName,
             providerID: providerID, hostID: hostID, hostKind: hostKind,

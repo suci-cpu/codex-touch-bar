@@ -42,12 +42,15 @@ actor SSHRemoteRolloutProvider {
         let threadID: String
         let state: String?
         let startedAt: TimeInterval?
+        let lastTurnDuration: TimeInterval?
         let lastActivityAt: TimeInterval?
         let model: String?
         let effort: String?
         let serviceTier: String?
         let usedTokens: Int?
         let contextWindow: Int?
+        let contextObservedAt: TimeInterval?
+        let modelObservedAt: TimeInterval?
     }
 
     private static func read(
@@ -75,7 +78,10 @@ actor SSHRemoteRolloutProvider {
                 model: record.model, effort: record.effort, serviceTier: record.serviceTier,
                 executionState: record.state.flatMap(SessionExecutionState.init(rawValue:)),
                 activeSince: record.startedAt.map(Date.init(timeIntervalSince1970:)),
-                lastActivityAt: record.lastActivityAt.map(Date.init(timeIntervalSince1970:))
+                lastTurnDuration: record.lastTurnDuration,
+                lastActivityAt: record.lastActivityAt.map(Date.init(timeIntervalSince1970:)),
+                contextObservedAt: record.contextObservedAt.map(Date.init(timeIntervalSince1970:)),
+                modelObservedAt: record.modelObservedAt.map(Date.init(timeIntervalSince1970:))
             )
         }
     }
@@ -83,21 +89,27 @@ actor SSHRemoteRolloutProvider {
     // Only the selected thread's lifecycle, model and token totals leave the host.
     // Read-only SQLite indexes avoid directory scans on every poll.
     private static let script = #"""
-    import datetime, json, os, pathlib, signal, sqlite3, sys, time
+    import datetime, json, math, os, pathlib, signal, sqlite3, sys, time
 
     signal.alarm(6)
     home = pathlib.Path(os.environ.get('CODEX_HOME', str(pathlib.Path.home() / '.codex')))
     root = (home / 'sessions').resolve()
     ids = set(sys.argv[1:])
     paths = {}
+    stored_settings = {}
     for index in sorted(home.glob('state_*.sqlite'), reverse=True)[:3]:
         try:
             with sqlite3.connect(index.resolve().as_uri() + '?mode=ro', uri=True, timeout=1) as db:
                 marks = ','.join('?' for _ in ids)
-                for thread, path in db.execute('select id, rollout_path from threads '
+                columns = {column[1] for column in db.execute('pragma table_info(threads)')}
+                model_column = 'model' if 'model' in columns else 'NULL'
+                effort_column = 'reasoning_effort' if 'reasoning_effort' in columns else 'NULL'
+                for thread, path, model, effort in db.execute(
+                        'select id, rollout_path, ' + model_column + ', ' + effort_column + ' from threads '
                         'where archived=0 and id in (' + marks + ')', tuple(ids)):
                     if path:
                         paths.setdefault(thread, pathlib.Path(path))
+                        stored_settings.setdefault(thread, (model, effort))
         except sqlite3.Error:
             continue
 
@@ -114,12 +126,25 @@ actor SSHRemoteRolloutProvider {
         except (ValueError, OverflowError, OSError):
             continue
 
+    def number(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    def duration(data, started, stamp):
+        milliseconds = data.get('duration_ms')
+        if number(milliseconds) and milliseconds >= 0:
+            return milliseconds / 1000
+        start, end = data.get('started_at'), data.get('completed_at')
+        start = start if number(start) and start > 0 else started
+        end = end if number(end) and end > 0 else stamp
+        return end - start if start is not None and end >= start else None
+
     def sample(thread, path, count, now):
         result = {'threadID': thread}
         last_activity = 0
         token_at = 0
         model_at = 0
         terminal = False
+        turn_started = None
         with path.open('rb') as stream:
             stream.seek(-count, 2)
             for line in stream:
@@ -133,7 +158,8 @@ actor SSHRemoteRolloutProvider {
                     continue
                 kind = data.get('type') if event.get('type') == 'event_msg' else event.get('type')
                 if kind == 'task_started':
-                    result.update(state='working', startedAt=stamp, usedTokens=None, contextWindow=None)
+                    turn_started = stamp
+                    result.update(state='working', startedAt=stamp)
                     last_activity = stamp
                     terminal = False
                 elif kind in ('task_complete', 'task_failed', 'stream_error', 'turn_aborted', 'error'):
@@ -141,8 +167,13 @@ actor SSHRemoteRolloutProvider {
                     result.update(state='idle' if succeeded else 'error', startedAt=None)
                     last_activity = stamp
                     terminal = kind in ('task_complete', 'task_failed', 'turn_aborted')
+                    if terminal:
+                        measured = duration(data, turn_started, stamp)
+                        if measured is not None:
+                            result['lastTurnDuration'] = measured
+                        turn_started = None
                 elif kind in ('request_user_input', 'request_onboarding_input', 'request_option_picker'):
-                    result.update(state='waiting', startedAt=None)
+                    result.update(state='waiting', startedAt=turn_started)
                     last_activity = stamp
                     terminal = False
                 elif kind == 'token_count' and isinstance(data.get('info'), dict):
@@ -166,11 +197,14 @@ actor SSHRemoteRolloutProvider {
 
         if not terminal and now - last_activity > 45:
             result.update(state=None, startedAt=None)
-        if now - token_at > 60:
-            result.update(usedTokens=None, contextWindow=None)
-        current_turn_model = result.get('state') == 'working' and model_at >= result['startedAt'] - 3
-        if now - model_at > 300 and not current_turn_model:
-            result.update(model=None, effort=None, serviceTier=None)
+        model, effort = stored_settings.get(thread, (None, None))
+        for key, value in (('model', model), ('effort', effort)):
+            if not result.get(key) and isinstance(value, str) and len(value) <= 128:
+                result[key] = value
+        if token_at > 0:
+            result['contextObservedAt'] = token_at
+        if model_at > 0:
+            result['modelObservedAt'] = model_at
         activity = max(last_activity, token_at)
         if activity > 0:
             result['lastActivityAt'] = activity
