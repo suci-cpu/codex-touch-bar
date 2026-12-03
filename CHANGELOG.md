@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Show brightness and volume as thumb-free tracks with Chinese labels.
+
 ### Fixed
 
 - Brightness and volume buttons open an inline slider on the full-width Touch Bar.

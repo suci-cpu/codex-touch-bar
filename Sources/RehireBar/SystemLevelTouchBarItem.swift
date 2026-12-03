@@ -19,7 +19,12 @@ enum SystemLevel: String, CaseIterable {
         .init(buttonIdentifier.rawValue + ".slider")
     }
 
-    var label: String { rawValue.capitalized }
+    var label: String {
+        switch self {
+        case .brightness: "亮度"
+        case .volume: "音量"
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -56,8 +61,10 @@ final class SystemLevelSliderItem: NSSliderTouchBarItem {
         customizationLabel = control.label
         label = control.label
         visibilityPriority = .high
+        slider.cell = TrackOnlySliderCell()
         slider.minValue = 0
         slider.maxValue = 1
+        slider.trackFillColor = .systemBlue
         slider.isContinuous = true
         minimumSliderWidth = 136
         maximumSliderWidth = TouchBarLayout.systemSliderWidth
@@ -76,6 +83,11 @@ final class SystemLevelSliderItem: NSSliderTouchBarItem {
     @objc private func adjustLevel() {
         write(Float(doubleValue))
     }
+}
+
+private final class TrackOnlySliderCell: NSSliderCell {
+    override func drawKnob() {}
+    override func drawKnob(_ knobRect: NSRect) {}
 }
 
 @MainActor
