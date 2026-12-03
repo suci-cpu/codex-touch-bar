@@ -64,14 +64,14 @@ final class ApplicationMenuControllerTests: XCTestCase {
         let controller = ApplicationMenuController(
             onShow: { showCount += 1 },
             onQuit: { quitCount += 1 },
-            version: .init(info: ["CFBundleName": "RehireBar", "CFBundleShortVersionString": "0.5.3", "CFBundleVersion": "15"])
+            version: .init(info: ["CFBundleName": "Codex Touch Bar", "CFBundleShortVersionString": "0.5.3", "CFBundleVersion": "15"])
         )
 
         let menu = ApplicationMenuController.makeMenu(target: controller)
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["RehireBar 0.5.3 (15)", "Check for Updates…", "Show Touch Bar", "Agents", "Task order", "Quit RehireBar"]
+            ["Codex Touch Bar 0.5.3 (15)", "Check for Updates…", "Show Touch Bar", "Agents", "Task order", "Quit Codex Touch Bar"]
         )
         XCTAssertEqual(menu.items.last?.keyEquivalent, "q")
         XCTAssertTrue(menu.items.allSatisfy { $0.isSeparatorItem || $0.submenu != nil || $0.target === controller })

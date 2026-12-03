@@ -61,7 +61,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
             image.size = NSSize(width: 18, height: 18)
             button.image = image
             button.imageScaling = .scaleProportionallyDown
-            button.toolTip = "RehireBar"
+            button.toolTip = version.displayName
         }
 
         item.menu = Self.makeMenu(target: self)
@@ -69,7 +69,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     }
 
     static func makeMenu(target: ApplicationMenuController) -> NSMenu {
-        let menu = NSMenu(title: "RehireBar")
+        let menu = NSMenu(title: target.version.displayName)
         menu.delegate = target
         let versionItem = NSMenuItem(title: target.version.displayText, action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
@@ -109,7 +109,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         menu.addItem(orderItem)
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit RehireBar",
+            withTitle: "Quit \(target.version.displayName)",
             action: #selector(quit),
             keyEquivalent: "q"
         )

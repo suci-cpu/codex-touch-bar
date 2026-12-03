@@ -463,7 +463,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             : bridge.preparePersistentAccess(touchBar)
         recordPresentation(
             succeeded,
-            failureMessage: "Could not set up RehireBar on this Mac or macOS version."
+            failureMessage: "Could not set up \(ApplicationVersion.current.displayName) on this Mac or macOS version."
         )
     }
 
@@ -507,7 +507,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     func represent() -> Bool {
         recordPresentation(
             bridge.presentOnUserRequest(touchBar),
-            failureMessage: "RehireBar restoration is unavailable on this Mac or macOS version."
+            failureMessage: "\(ApplicationVersion.current.displayName) restoration is unavailable on this Mac or macOS version."
         )
     }
 

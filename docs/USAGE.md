@@ -1,6 +1,6 @@
 # Usage
 
-RehireBar opens across the entire Touch Bar at launch. Codex quota and tasks start on the left. Brightness and volume stay at the right edge.
+Codex Touch Bar opens across the entire Touch Bar at launch. Codex quota and tasks start on the left. Brightness and volume stay at the right edge.
 
 ## Open the status bar and adjust system controls
 
@@ -12,7 +12,7 @@ Background update checks and automatic installation are off by default. See
 Tap the sun or speaker button to show its slider next to the two buttons. Tap the same button again to close the slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
 
 The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
-**Task order** to choose monitoring priority, and **Quit RehireBar** to return the bar to macOS.
+**Task order** to choose monitoring priority, and **Quit Codex Touch Bar** to return the bar to macOS.
 
 ## Read the status groups
 
@@ -60,7 +60,7 @@ outside the visible area. When another app becomes frontmost, monitoring continu
 
 When a remote connection is interrupted, task state falls back to `SYNC`. Cards may still show the last recorded model, context percentage, and duration. A missing field stays empty.
 
-When Desktop IPC cannot supply live status for a recently active managed SSH host, RehireBar uses the existing SSH alias to read recent session records. This fallback requires a trusted host key, noninteractive SSH authentication, and Python 3 on the remote host. It reads lifecycle, model, and token metadata and batches it by host. Fresh observations can update a task while Desktop is synchronizing.
+When Desktop IPC cannot supply live status for a recently active managed SSH host, Codex Touch Bar uses the existing SSH alias to read recent session records. This fallback requires a trusted host key, noninteractive SSH authentication, and Python 3 on the remote host. It reads lifecycle, model, and token metadata and batches it by host. Fresh observations can update a task while Desktop is synchronizing.
 
 The helper first reads focused-primary-window activity metadata from a bounded tail of Codex Desktop's local diagnostic log; it does not inspect prompt or response text. If that source cannot resolve a task, a read-only Accessibility fallback may request access once.
 

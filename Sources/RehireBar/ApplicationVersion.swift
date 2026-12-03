@@ -24,6 +24,8 @@ struct ApplicationVersion: Equatable, Sendable {
         build = value("CFBundleVersion")
     }
 
+    var displayName: String { name ?? "Codex Touch Bar" }
+
     var displayText: String {
         let label: String
         switch (version, build) {
@@ -32,6 +34,6 @@ struct ApplicationVersion: Equatable, Sendable {
         case let (nil, build?): label = "build \(build)"
         case (nil, nil): label = "version unavailable"
         }
-        return "\(name ?? "RehireBar") \(label)"
+        return "\(displayName) \(label)"
     }
 }

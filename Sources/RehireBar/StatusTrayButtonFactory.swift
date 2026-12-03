@@ -21,7 +21,7 @@ struct StatusTrayButtonFactory {
         button.imagePosition = .imageOnly
         button.imageScaling = .scaleProportionallyDown
         button.bezelStyle = .rounded
-        button.toolTip = "Show RehireBar"
+        button.toolTip = "Show \(ApplicationVersion.current.displayName)"
         return button
     }
 

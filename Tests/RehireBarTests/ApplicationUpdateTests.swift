@@ -5,13 +5,14 @@ import XCTest
 final class ApplicationUpdateTests: XCTestCase {
     func testVersionDisplayUsesMarketingVersionAndBuildWithoutInventingMissingValues() {
         let packaged = ApplicationVersion(info: [
-            "CFBundleName": "RehireBar", "CFBundleShortVersionString": "0.5.3", "CFBundleVersion": "15",
+            "CFBundleDisplayName": "Codex Touch Bar", "CFBundleName": "RehireBar",
+            "CFBundleShortVersionString": "0.5.3", "CFBundleVersion": "15",
         ])
-        XCTAssertEqual(packaged.displayText, "RehireBar 0.5.3 (15)")
+        XCTAssertEqual(packaged.displayText, "Codex Touch Bar 0.5.3 (15)")
         let development = ApplicationVersion(info: [:])
         XCTAssertNil(development.version)
         XCTAssertNil(development.build)
-        XCTAssertEqual(development.displayText, "RehireBar version unavailable")
+        XCTAssertEqual(development.displayText, "Codex Touch Bar version unavailable")
         XCTAssertNil(ApplicationVersion(info: ["CFBundleVersion": "  "]).build)
     }
 

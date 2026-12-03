@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Display the local app as Codex Touch Bar in macOS and in its menu.
 - Distribute the session area across up to six whole cards.
 - Remove the remote tag and show recorded duration, model, and context in every session state.
 - Sort cards by actual session activity by default, including managed SSH rollout activity.

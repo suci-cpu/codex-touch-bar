@@ -22,7 +22,7 @@ final class LoginItemManager: LoginItemManaging {
         do {
             try SMAppService.mainApp.register()
         } catch {
-            logger.error("Could not register login item: \(error.localizedDescription, privacy: .public). Enable RehireBar in System Settings > General > Login Items.")
+            logger.error("Could not register login item: \(error.localizedDescription, privacy: .public). Enable \(ApplicationVersion.current.displayName, privacy: .public) in System Settings > General > Login Items.")
         }
     }
 
