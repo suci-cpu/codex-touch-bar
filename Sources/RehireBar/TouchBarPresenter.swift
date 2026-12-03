@@ -746,10 +746,17 @@ private final class RateMetricView: NSStackView {
         orientation = .vertical
         spacing = 3
         alignment = .leading
-        let header = NSStackView(views: [nameLabel, resetLabel, percentLabel, staleLabel])
+        let details = [resetLabel, percentLabel, staleLabel]
+        let header = compact ? NSStackView() : NSStackView(views: [nameLabel] + details)
         header.orientation = .horizontal
         header.spacing = compact ? 4 : 5
-        header.distribution = .fill
+        if compact {
+            header.distribution = .gravityAreas
+            header.addView(nameLabel, in: .leading)
+            for label in details { header.addView(label, in: .trailing) }
+        } else {
+            header.distribution = .fill
+        }
         resetLabel.textColor = .secondaryLabelColor
         resetLabel.font = .systemFont(ofSize: 9, weight: .regular)
         resetLabel.lineBreakMode = .byTruncatingTail
@@ -761,10 +768,7 @@ private final class RateMetricView: NSStackView {
         resetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addArrangedSubview(header)
         addArrangedSubview(progress)
-        let headerWidth = compact
-            ? header.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor)
-            : header.widthAnchor.constraint(equalTo: widthAnchor)
-        headerWidth.isActive = true
+        header.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         progress.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         progress.heightAnchor.constraint(equalToConstant: 5).isActive = true
         addGestureRecognizer(NSClickGestureRecognizer(target: self, action: #selector(handleTap)))
