@@ -42,18 +42,15 @@ If nothing changes, the source may have returned the same value or no eligible q
 ## Monitor tasks independently
 
 Tasks in the same project have separate cards, states, models, and context readings.
-By default, running tasks appear first, followed by tasks waiting for input, errors,
-synchronizing tasks, and idle/unknown tasks. Within each state, active projects
-and recently active projects come first, then the most recently active task.
-Task identity breaks ties without merging cards.
+**Recent activity** orders the cards by each task's recorded activity, newest first.
+Polling and host sync do not advance the task's activity time. Undated tasks appear
+last, and task identity breaks ties.
 Swipe horizontally to see the remaining tasks.
 
-In RehireBar 0.5.3 and later, choose **Task order → Waiting first** from the menu-bar
-icon to show `WAIT`, then `ERR`, then `RUN`, `SYNC`, and idle/unknown tasks. This
-keeps a waiting task on the first screen even when three other tasks are running.
-Project and task recency still determine order within a state. The preference is
-saved and applies immediately without changing task state, opening a task, or
-reopening a collapsed Touch Bar. Select **Running first** to restore the default.
+**Task order** also offers **Running first** and **Waiting first**. These modes group
+by state, with project and task recency deciding the order within a state. The
+preference is saved and applies immediately. Select **Recent activity** to restore
+chronological order.
 Expired waiting evidence becomes unknown and loses its waiting priority.
 
 Switching to an inactive task in Codex can refresh that task's metadata, but does

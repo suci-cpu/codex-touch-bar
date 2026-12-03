@@ -108,17 +108,17 @@ final class ApplicationMenuControllerTests: XCTestCase {
         )
         let menu = ApplicationMenuController.makeMenu(target: controller)
         let submenu = try XCTUnwrap(menu.items.first { $0.title == "Task order" }?.submenu)
-        XCTAssertEqual(submenu.items.map(\.state), [.on, .off])
+        XCTAssertEqual(submenu.items.map(\.state), [.off, .on, .off])
         let waiting = try XCTUnwrap(submenu.items.last)
 
         NSApplication.shared.sendAction(waiting.action!, to: waiting.target, from: waiting)
 
         XCTAssertEqual(mode, .waitingFirst)
         XCTAssertEqual(changes, 1)
-        XCTAssertEqual(submenu.items.map(\.state), [.off, .on])
+        XCTAssertEqual(submenu.items.map(\.state), [.off, .off, .on])
         mode = .runningFirst
         controller.menuWillOpen(submenu)
-        XCTAssertEqual(submenu.items.map(\.state), [.on, .off])
+        XCTAssertEqual(submenu.items.map(\.state), [.off, .on, .off])
     }
 }
 

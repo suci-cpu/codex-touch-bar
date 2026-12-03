@@ -444,6 +444,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
         // log ages out. Polling the runtime never advances that timestamp.
         let runtimeTurnStart = runtimeCanSupplyState && executionState == .working
             ? runtime.activeSince : nil
+        let runtimeActivity = runtime.lastActivityAt.flatMap { $0 <= now.addingTimeInterval(5) ? $0 : nil }
         return CurrentSessionSnapshot(
             sessionID: snapshot.sessionID,
             threadID: snapshot.threadID,
@@ -455,7 +456,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             // A fresh Desktop snapshot may explicitly clear the current tier.
             serviceTier: hasModel ? runtime.serviceTier : snapshot.serviceTier,
             observedAt: max(snapshot.observedAt, runtime.observedAt),
-            lastActivityAt: [snapshot.lastActivityAt, runtimeTurnStart].compactMap { $0 }.max(),
+            lastActivityAt: [snapshot.lastActivityAt, runtimeTurnStart, runtimeActivity].compactMap { $0 }.max(),
             contextObservedAt: hasContext
                 ? runtime.observedAt : snapshot.contextObservedAt,
             modelObservedAt: hasModel && (

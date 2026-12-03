@@ -42,6 +42,7 @@ actor SSHRemoteRolloutProvider {
         let threadID: String
         let state: String?
         let startedAt: TimeInterval?
+        let lastActivityAt: TimeInterval?
         let model: String?
         let effort: String?
         let serviceTier: String?
@@ -73,7 +74,8 @@ actor SSHRemoteRolloutProvider {
                 usedTokens: record.usedTokens, contextWindow: record.contextWindow,
                 model: record.model, effort: record.effort, serviceTier: record.serviceTier,
                 executionState: record.state.flatMap(SessionExecutionState.init(rawValue:)),
-                activeSince: record.startedAt.map(Date.init(timeIntervalSince1970:))
+                activeSince: record.startedAt.map(Date.init(timeIntervalSince1970:)),
+                lastActivityAt: record.lastActivityAt.map(Date.init(timeIntervalSince1970:))
             )
         }
     }
@@ -169,6 +171,9 @@ actor SSHRemoteRolloutProvider {
         current_turn_model = result.get('state') == 'working' and model_at >= result['startedAt'] - 3
         if now - model_at > 300 and not current_turn_model:
             result.update(model=None, effort=None, serviceTier=None)
+        activity = max(last_activity, token_at)
+        if activity > 0:
+            result['lastActivityAt'] = activity
         return result
 
     now = time.time()

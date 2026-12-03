@@ -27,10 +27,22 @@ final class SessionMonitoringOrderTests: XCTestCase {
         XCTAssertEqual(ordered.last?.executionState, .unknown)
     }
 
-    func testUnknownOrMissingSortPreferencePreservesRunningFirst() {
-        XCTAssertEqual(SessionSortMode(preference: nil), .runningFirst)
-        XCTAssertEqual(SessionSortMode(preference: "unsupported"), .runningFirst)
+    func testUnknownOrMissingSortPreferenceUsesRecentActivity() {
+        XCTAssertEqual(SessionSortMode(preference: nil), .recentActivity)
+        XCTAssertEqual(SessionSortMode(preference: "unsupported"), .recentActivity)
+        XCTAssertEqual(SessionSortMode(preference: "running-first"), .runningFirst)
         XCTAssertEqual(SessionSortMode(preference: "waiting-first"), .waitingFirst)
+    }
+
+    func testRecentActivityUsesEachTaskTimeAcrossStatusesAndProjects() {
+        let old = task("old", state: .working, activity: 20, observed: 1_000, project: "shared")
+        let middle = task("middle", state: .idle, activity: 100, host: "remote")
+        let recent = task("recent", state: .error, activity: 300, project: "shared")
+        let undated = task("undated", state: .syncing, activity: nil, observed: 2_000)
+
+        let ordered = SessionMonitoringOrder.sorted([old, middle, undated, recent], mode: .recentActivity)
+
+        XCTAssertEqual(ordered.map(\.threadID), ["recent", "middle", "old", "undated"])
     }
 
     func testRecentActivityWinsOverIDAndFreshPollingTime() {

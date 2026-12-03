@@ -1,13 +1,22 @@
 import Foundation
 
 enum SessionSortMode: String, CaseIterable, Sendable {
+    case recentActivity = "recent-activity"
     case runningFirst = "running-first"
     case waitingFirst = "waiting-first"
 
     static let preferenceKey = "taskSortMode"
 
     init(preference: String?) {
-        self = preference.flatMap(Self.init(rawValue:)) ?? .runningFirst
+        self = preference.flatMap(Self.init(rawValue:)) ?? .recentActivity
+    }
+
+    var menuTitle: String {
+        switch self {
+        case .recentActivity: "Recent activity"
+        case .runningFirst: "Running first"
+        case .waitingFirst: "Waiting first"
+        }
     }
 }
 
@@ -62,6 +71,7 @@ enum SessionMonitoringOrder {
     static func sorted(
         _ sessions: [CurrentSessionSnapshot], mode: SessionSortMode = .runningFirst
     ) -> [CurrentSessionSnapshot] {
+        if mode == .recentActivity { return sessions.sorted(by: moreRecent) }
         var projects: [ProjectKey: ProjectActivity] = [:]
         for session in sessions {
             guard let key = projectKey(for: session) else { continue }
@@ -89,12 +99,16 @@ enum SessionMonitoringOrder {
                 return (leftProject.lastActivityAt ?? .distantPast)
                     > (rightProject.lastActivityAt ?? .distantPast)
             }
-            if lhs.lastActivityAt != rhs.lastActivityAt {
-                return (lhs.lastActivityAt ?? .distantPast) > (rhs.lastActivityAt ?? .distantPast)
-            }
-            return (lhs.providerID, lhs.hostID, lhs.threadID ?? lhs.sessionID)
-                < (rhs.providerID, rhs.hostID, rhs.threadID ?? rhs.sessionID)
+            return moreRecent(lhs, rhs)
         }
+    }
+
+    private static func moreRecent(_ lhs: CurrentSessionSnapshot, _ rhs: CurrentSessionSnapshot) -> Bool {
+        let left = lhs.lastActivityAt ?? .distantPast
+        let right = rhs.lastActivityAt ?? .distantPast
+        if left != right { return left > right }
+        return (lhs.providerID, lhs.hostID, lhs.threadID ?? lhs.sessionID)
+            < (rhs.providerID, rhs.hostID, rhs.threadID ?? rhs.sessionID)
     }
 
     private static func projectKey(for session: CurrentSessionSnapshot) -> ProjectKey? {

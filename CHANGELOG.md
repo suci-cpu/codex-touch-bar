@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Sort cards by actual session activity by default, including managed SSH rollout activity.
 - Use equally wide, compact quota and session cards on the full-width Touch Bar.
 - Show brightness and volume as thumb-free tracks with Chinese labels.
 

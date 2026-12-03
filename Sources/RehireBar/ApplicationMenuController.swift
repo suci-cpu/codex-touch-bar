@@ -97,7 +97,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         orderMenu.delegate = target
         for mode in SessionSortMode.allCases {
             let item = NSMenuItem(
-                title: mode == .runningFirst ? "Running first" : "Waiting first",
+                title: mode.menuTitle,
                 action: #selector(changeTaskOrder(_:)), keyEquivalent: ""
             )
             item.representedObject = mode.rawValue

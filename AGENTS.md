@@ -14,11 +14,10 @@ available facts.
 - `Sources/RehireBar/` owns collection, state resolution, AppKit, and lifecycle.
 - Provider identity is always `(providerID, scopeID, taskID)`. Never key a task by
   title, project, or task ID alone.
-- Monitor tasks independently of foreground focus. Default to running tasks first,
-  then waiting, error, syncing, and idle/unknown tasks. The optional waiting-first
-  preference elevates waiting and error tasks ahead of running tasks. Resolve this
-  order in the coordinator before publishing or presenting. Within a state,
-  prioritize active/recent projects and recent activity; identity only breaks ties.
+- Monitor tasks independently of foreground focus. The default presentation order
+  uses each task's actual activity time, newest first. Running-first and waiting-first
+  modes use state and project priority. Resolve the selected order in the coordinator
+  before publishing or presenting. Identity breaks ties.
 - Keep `lastActivityAt` separate from `observedAt`. Polling, heartbeats, and focus
   changes must not manufacture task activity or replace another task's state.
 - Project identity scopes ordering metadata only. Never collapse a project's tasks
