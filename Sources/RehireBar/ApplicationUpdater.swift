@@ -19,9 +19,14 @@ struct ApplicationUpdateConfiguration: Equatable, Sendable {
 
 @MainActor
 protocol ApplicationUpdating: AnyObject {
+    var hasUpdateFeed: Bool { get }
     var canCheckForUpdates: Bool { get }
     func start()
     func checkForUpdates()
+}
+
+extension ApplicationUpdating {
+    var hasUpdateFeed: Bool { true }
 }
 
 /// Sparkle owns update discovery, signature validation, installation, and relaunch.
@@ -30,12 +35,15 @@ protocol ApplicationUpdating: AnyObject {
 final class SparkleApplicationUpdater: ApplicationUpdating {
     private var controller: SPUStandardUpdaterController?
 
+    var hasUpdateFeed: Bool {
+        ApplicationUpdateConfiguration(info: Bundle.main.infoDictionary ?? [:]) != nil
+    }
     var canCheckForUpdates: Bool { controller?.updater.canCheckForUpdates == true }
 
     func start() {
         guard controller == nil,
               Bundle.main.bundleURL.pathExtension == "app",
-              ApplicationUpdateConfiguration(info: Bundle.main.infoDictionary ?? [:]) != nil else { return }
+              hasUpdateFeed else { return }
         let controller = SPUStandardUpdaterController(
             startingUpdater: false, updaterDelegate: nil, userDriverDelegate: nil
         )
@@ -51,6 +59,7 @@ final class SparkleApplicationUpdater: ApplicationUpdating {
 
 @MainActor
 final class NoopApplicationUpdater: ApplicationUpdating {
+    let hasUpdateFeed = false
     let canCheckForUpdates = false
     func start() {}
     func checkForUpdates() {}

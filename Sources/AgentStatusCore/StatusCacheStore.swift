@@ -34,7 +34,7 @@ public enum StatusCachePaths {
     ) -> URL {
         let root = applicationSupportDirectory
             ?? FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Application Support")
-        return root.appending(path: "RehireBar/status-cache.json")
+        return root.appending(path: "Codex Touch Bar/status-cache.json")
     }
 
 }

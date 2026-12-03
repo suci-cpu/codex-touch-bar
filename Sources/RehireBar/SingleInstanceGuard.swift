@@ -8,7 +8,7 @@ final class SingleInstanceGuard {
     private let lockPath: String
     private var descriptor: Int32 = -1
 
-    init(identifier: String = "com.damgood.RehireBar") {
+    init(identifier: String = "io.github.suci-cpu.CodexTouchBar") {
         lockPath = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
             .appendingPathComponent("\(identifier).instance.lock", isDirectory: false)
             .path

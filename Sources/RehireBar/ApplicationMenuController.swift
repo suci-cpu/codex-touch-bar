@@ -74,10 +74,12 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         let versionItem = NSMenuItem(title: target.version.displayText, action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
         menu.addItem(versionItem)
-        menu.addItem(
-            withTitle: "Check for Updates…",
-            action: #selector(checkForUpdates), keyEquivalent: ""
-        )
+        if target.updater.hasUpdateFeed {
+            menu.addItem(
+                withTitle: "Check for Updates…",
+                action: #selector(checkForUpdates), keyEquivalent: ""
+            )
+        }
         menu.addItem(.separator())
         menu.addItem(
             withTitle: "Show Touch Bar",

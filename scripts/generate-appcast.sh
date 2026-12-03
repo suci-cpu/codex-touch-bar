@@ -11,8 +11,8 @@ TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw "$ROOT/Resources/Info.plist")"
 EXPECTED_KEY="$(plutil -extract SUPublicEDKey raw "$ROOT/Resources/Info.plist")"
-ACCOUNT="${REHIREBAR_UPDATE_KEY_ACCOUNT:-com.damgood.RehireBar.updates}"
-REPOSITORY="${REHIREBAR_RELEASE_REPOSITORY:-mumchristmas/RehireBar}"
+ACCOUNT="${REHIREBAR_UPDATE_KEY_ACCOUNT:-io.github.suci-cpu.CodexTouchBar.updates}"
+REPOSITORY="${REHIREBAR_RELEASE_REPOSITORY:-suci-cpu/codex-touch-bar}"
 [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid release repository" >&2; exit 2; }
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$BUILD" =~ ^[0-9]+$ ]] || {
     echo "Release version/build must be numeric and monotonically increasing." >&2; exit 2;
@@ -38,7 +38,7 @@ source = plistlib.loads(Path(sys.argv[1]).read_bytes())
 for arch, cpu in [('arm64', 0x0100000C), ('x86_64', 0x01000007)]:
     path = Path(sys.argv[2]) / f"RehireBar-{source['CFBundleShortVersionString']}-macos-{arch}.zip"
     with zipfile.ZipFile(path) as archive:
-        item = archive.getinfo('RehireBar.app/Contents/Info.plist')
+        item = archive.getinfo('Codex Touch Bar.app/Contents/Info.plist')
         assert item.file_size <= 65536
         actual = plistlib.loads(archive.read(item))
         for key in ('CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleVersion', 'CFBundleShortVersionString', 'SUPublicEDKey'):
@@ -46,14 +46,14 @@ for arch, cpu in [('arm64', 0x0100000C), ('x86_64', 0x01000007)]:
         assert actual['SUFeedURL'].endswith('/appcast-' + arch + '.xml')
         for key in ('SURequireSignedFeed', 'SUVerifyUpdateBeforeExtraction'):
             assert actual.get(key) is True, (arch, key)
-        with archive.open('RehireBar.app/Contents/MacOS/RehireBar') as executable:
+        with archive.open('Codex Touch Bar.app/Contents/MacOS/RehireBar') as executable:
             magic, cputype = struct.unpack('<II', executable.read(8))
         assert magic == 0xfeedfacf and cputype == cpu, arch
 PY
 STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-appcast.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 for architecture in arm64 x86_64; do
-    NAME="RehireBar-$VERSION-macos-$architecture"
+    NAME="Codex-Touch-Bar-$VERSION-macos-$architecture"
     ARCHIVE="$RELEASE/$NAME.zip"
     [[ -f "$ARCHIVE" ]] || { echo "Release archive is missing: $NAME.zip" >&2; exit 1; }
     mkdir -p "$STAGE/$architecture"
@@ -91,7 +91,7 @@ for architecture in arm64 x86_64; do
     cp "$STAGE/$architecture/appcast-$architecture.xml" "$RELEASE/appcast-$architecture.xml"
 done
 cd "$RELEASE"
-shasum -a 256 "RehireBar-$VERSION-macos-arm64.zip" \
-    "RehireBar-$VERSION-macos-x86_64.zip" appcast-arm64.xml appcast-x86_64.xml > SHA256SUMS
+shasum -a 256 "Codex-Touch-Bar-$VERSION-macos-arm64.zip" \
+    "Codex-Touch-Bar-$VERSION-macos-x86_64.zip" appcast-arm64.xml appcast-x86_64.xml > SHA256SUMS
 shasum -a 256 -c SHA256SUMS
 echo "Signed architecture-specific update feeds are ready in release/."

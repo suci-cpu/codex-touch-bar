@@ -25,13 +25,13 @@ fi
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw "$ROOT/Resources/Info.plist")"
 RELEASE="$ROOT/release"
-ARCHIVE="$RELEASE/RehireBar-$VERSION-macos-$ARCH.zip"
+ARCHIVE="$RELEASE/Codex-Touch-Bar-$VERSION-macos-$ARCH.zip"
 if [[ ! -f "$ARCHIVE" || ! -f "$RELEASE/SHA256SUMS" ]]; then
     echo "Release archive/checksums missing. Run: bash scripts/test-release.sh --build" >&2
     exit 1
 fi
 (cd "$RELEASE" && shasum -a 256 -c SHA256SUMS)
-EXPECTED_SHA="$(awk -v file="RehireBar-$VERSION-macos-$ARCH.zip" '$2 == file { print $1 }' "$RELEASE/SHA256SUMS")"
+EXPECTED_SHA="$(awk -v file="Codex-Touch-Bar-$VERSION-macos-$ARCH.zip" '$2 == file { print $1 }' "$RELEASE/SHA256SUMS")"
 ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{ print $1 }')"
 [[ -n "$EXPECTED_SHA" && "$ACTUAL_SHA" == "$EXPECTED_SHA" ]] || {
     echo "Selected archive does not match its release checksum" >&2; exit 1;
@@ -39,20 +39,20 @@ ACTUAL_SHA="$(shasum -a 256 "$ARCHIVE" | awk '{ print $1 }')"
 
 RUN_ROOT="$RELEASE/test"
 RUN_DIR="$RUN_ROOT/$VERSION-$BUILD-$ARCH"
-RUN_APP="$RUN_DIR/RehireBar.app"
+RUN_APP="$RUN_DIR/Codex Touch Bar.app"
 STATUS_OUTPUT="$RUN_DIR/status.json"
 mkdir -p "$RUN_ROOT"
 STAGE="$(mktemp -d "$RUN_ROOT/.stage.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 ditto -x -k "$ARCHIVE" "$STAGE"
-bash "$ROOT/scripts/verify-app.sh" "$STAGE/RehireBar.app" "$ARCH"
-codesign --verify --deep --strict "$STAGE/RehireBar.app"
-[[ "$(plutil -extract CFBundleShortVersionString raw "$STAGE/RehireBar.app/Contents/Info.plist")" == "$VERSION" ]]
-[[ "$(plutil -extract CFBundleVersion raw "$STAGE/RehireBar.app/Contents/Info.plist")" == "$BUILD" ]]
+bash "$ROOT/scripts/verify-app.sh" "$STAGE/Codex Touch Bar.app" "$ARCH"
+codesign --verify --deep --strict "$STAGE/Codex Touch Bar.app"
+[[ "$(plutil -extract CFBundleShortVersionString raw "$STAGE/Codex Touch Bar.app/Contents/Info.plist")" == "$VERSION" ]]
+[[ "$(plutil -extract CFBundleVersion raw "$STAGE/Codex Touch Bar.app/Contents/Info.plist")" == "$BUILD" ]]
 
 # Only stop running app bundles with this exact product identity. Leave source
 # trees, Downloads/Applications bundles, and unrelated processes on disk intact.
-APP_ID="$(plutil -extract CFBundleIdentifier raw "$STAGE/RehireBar.app/Contents/Info.plist")"
+APP_ID="$(plutil -extract CFBundleIdentifier raw "$STAGE/Codex Touch Bar.app/Contents/Info.plist")"
 STOPPED_PIDS=()
 for pid in $(pgrep -x RehireBar || true); do
     binary="$(ps -p "$pid" -o comm= 2>/dev/null || true)"
@@ -81,7 +81,7 @@ if [[ -d "$RUN_DIR" ]]; then
     mv "$RUN_DIR" "$PREVIOUS/run"
 fi
 mkdir -p "$RUN_DIR"
-mv "$STAGE/RehireBar.app" "$RUN_APP"
+mv "$STAGE/Codex Touch Bar.app" "$RUN_APP"
 open -n "$RUN_APP" --args --status-output "$STATUS_OUTPUT"
 
 RUN_PID=""

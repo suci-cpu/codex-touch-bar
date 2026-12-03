@@ -10,7 +10,7 @@ struct SystemModalPresentationPlan: Equatable {
     static let controlStripPreserving = SystemModalPresentationPlan(
         selectorName: "presentSystemModalTouchBar:systemTrayItemIdentifier:",
         usesPlacement: false,
-        systemTrayIdentifier: NSTouchBarItem.Identifier("com.damgood.RehireBar.controlStrip")
+        systemTrayIdentifier: NSTouchBarItem.Identifier("io.github.suci-cpu.CodexTouchBar.controlStrip")
     )
 }
 
@@ -18,8 +18,8 @@ enum TouchBarLayout {
     static let primaryIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.primary")
     static let secondaryIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.secondary")
     static let sessionIdentifier = NSTouchBarItem.Identifier("com.codex.touchbar.sessions-v2")
-    static let brightnessIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.brightness")
-    static let volumeIdentifier = NSTouchBarItem.Identifier("com.damgood.RehireBar.volume")
+    static let brightnessIdentifier = NSTouchBarItem.Identifier("io.github.suci-cpu.CodexTouchBar.brightness")
+    static let volumeIdentifier = NSTouchBarItem.Identifier("io.github.suci-cpu.CodexTouchBar.volume")
     static let systemControlWidth: CGFloat = 48
     static let systemSliderWidth: CGFloat = 220
     static let rateWidth: CGFloat = 145

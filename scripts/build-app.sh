@@ -24,11 +24,11 @@ if [[ $# -gt 0 ]]; then
     TARGET_FLAGS=(--triple "$TARGET_ARCH-apple-macosx$MINIMUM_MACOS")
     DIST_DIR="$ROOT/dist/$TARGET_ARCH"
 fi
-DIST_APP="$DIST_DIR/RehireBar.app"
-ARCHIVE="$DIST_DIR/RehireBar.zip"
+DIST_APP="$DIST_DIR/Codex Touch Bar.app"
+ARCHIVE="$DIST_DIR/Codex-Touch-Bar.zip"
 BUILD_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-build.XXXXXX")"
 trap 'rm -rf "$BUILD_STAGE"' EXIT
-APP="$BUILD_STAGE/RehireBar.app"
+APP="$BUILD_STAGE/Codex Touch Bar.app"
 CONTENTS="$APP/Contents"
 
 cd "$ROOT"
@@ -48,9 +48,9 @@ cp "$BIN_DIR/RehireBar" "$CONTENTS/MacOS/RehireBar"
 # packaged copy before signing; the developer build and its symbols stay local.
 xcrun strip -S "$CONTENTS/MacOS/RehireBar"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
-FEED_BASE="$(plutil -extract SUFeedURL raw "$CONTENTS/Info.plist")"
-FEED_BASE="${FEED_BASE%/*}"
-plutil -replace SUFeedURL -string "$FEED_BASE/appcast-$TARGET_ARCH.xml" "$CONTENTS/Info.plist"
+if FEED_URL="$(plutil -extract SUFeedURL raw "$CONTENTS/Info.plist" 2>/dev/null)"; then
+    plutil -replace SUFeedURL -string "${FEED_URL%/*}/appcast-$TARGET_ARCH.xml" "$CONTENTS/Info.plist"
+fi
 cp "$ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 cp "$ROOT/Resources/ModelDisplay.json" "$CONTENTS/Resources/ModelDisplay.json"
 cp "$ROOT/LICENSE" "$CONTENTS/Resources/LICENSE.txt"

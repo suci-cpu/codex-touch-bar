@@ -2,7 +2,7 @@ import Foundation
 import Darwin
 
 final class ConversationApprovalStore: @unchecked Sendable {
-    static let changedNotification = Notification.Name("com.damgood.RehireBar.approvalChanged")
+    static let changedNotification = Notification.Name("io.github.suci-cpu.CodexTouchBar.approvalChanged")
     private let url: URL
     private let lock = NSLock()
 
@@ -11,7 +11,7 @@ final class ConversationApprovalStore: @unchecked Sendable {
 
     static func defaultURL() -> URL {
         FileManager.default.homeDirectoryForCurrentUser
-            .appending(path: "Library/Application Support/RehireBar/approvals.json")
+            .appending(path: "Library/Application Support/Codex Touch Bar/approvals.json")
     }
 
     func enqueue(_ approval: ConversationApproval) throws {

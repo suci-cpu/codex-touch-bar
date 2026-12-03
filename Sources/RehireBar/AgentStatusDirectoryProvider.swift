@@ -6,7 +6,7 @@ import Foundation
 struct AgentStatusDirectoryProvider: SessionCollectionFetching, Sendable {
     static let maximumDocumentBytes = 1_048_576
     static let defaultDirectory = FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/RehireBar/agents")
+        .appending(path: "Library/Application Support/Codex Touch Bar/agents")
 
     private let directories: [URL]
     private let now: @Sendable () -> Date

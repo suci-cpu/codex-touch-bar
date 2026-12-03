@@ -5,7 +5,7 @@ MODE="${1:-release}"
 APP_NAME="RehireBar"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_BUNDLE="$ROOT_DIR/dist/RehireBar.app"
+APP_BUNDLE="$ROOT_DIR/dist/Codex Touch Bar.app"
 APP_BINARY="$APP_BUNDLE/Contents/MacOS/RehireBar"
 
 if [[ "$MODE" == "release" ]]; then
@@ -17,7 +17,11 @@ if [[ -d "$HOME/Downloads/Xcode-beta.app/Contents/Developer" ]]; then
 fi
 export COPYFILE_DISABLE=1
 
-pkill -x "$APP_NAME" >/dev/null 2>&1 || true
+for pid in $(pgrep -x "$APP_NAME" || true); do
+    if [[ "$(ps -p "$pid" -o comm= 2>/dev/null || true)" == "$APP_BINARY" ]]; then
+        kill -TERM "$pid"
+    fi
+done
 bash "$ROOT_DIR/scripts/build-app.sh"
 
 open_app() {
@@ -38,10 +42,12 @@ case "$MODE" in
     --verify|verify)
         open_app
         for _ in {1..20}; do
-            if pgrep -x "$APP_NAME" >/dev/null; then
-                echo "Verified running process: $APP_NAME"
-                exit 0
-            fi
+            for pid in $(pgrep -x "$APP_NAME" || true); do
+                if [[ "$(ps -p "$pid" -o comm= 2>/dev/null || true)" == "$APP_BINARY" ]]; then
+                    echo "Verified running process: $APP_BINARY"
+                    exit 0
+                fi
+            done
             sleep 0.1
         done
         echo "Process did not start: $APP_NAME" >&2

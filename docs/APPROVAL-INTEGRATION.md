@@ -12,7 +12,7 @@ Delivery remains conditional on the installed desktop version; see
 Call the installed executable with a valid Codex thread UUID and a short question:
 
 ```bash
-APP='/Applications/RehireBar.app/Contents/MacOS/RehireBar'
+APP='/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar'
 "$APP" approval-request \
   --thread-id '019f56ad-6af2-7163-8771-cf8c5169e9d0' \
   --question 'Approve this design and continue?'

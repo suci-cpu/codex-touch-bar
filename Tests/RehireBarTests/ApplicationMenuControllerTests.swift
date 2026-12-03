@@ -71,7 +71,7 @@ final class ApplicationMenuControllerTests: XCTestCase {
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["Codex Touch Bar 0.5.3 (15)", "Check for Updates…", "Show Touch Bar", "Agents", "Task order", "Quit Codex Touch Bar"]
+            ["Codex Touch Bar 0.5.3 (15)", "Show Touch Bar", "Agents", "Task order", "Quit Codex Touch Bar"]
         )
         XCTAssertEqual(menu.items.last?.keyEquivalent, "q")
         XCTAssertTrue(menu.items.allSatisfy { $0.isSeparatorItem || $0.submenu != nil || $0.target === controller })

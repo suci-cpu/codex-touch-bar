@@ -5,7 +5,7 @@ import Foundation
 struct ModelDisplayConfigurationLoader: Sendable {
     static let maximumBytes = 64 * 1024
     static let defaultURL = FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/RehireBar/model-display.json")
+        .appending(path: "Library/Application Support/Codex Touch Bar/model-display.json")
 
     static let bundledConfiguration: ModelDisplayConfiguration = {
         if let url = Bundle.main.url(forResource: "ModelDisplay", withExtension: "json") {

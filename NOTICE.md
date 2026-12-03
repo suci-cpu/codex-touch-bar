@@ -1,5 +1,7 @@
 # Attribution
 
+Codex Touch Bar is maintained by [suci-cpu](https://github.com/suci-cpu) and is based on [RehireBar](https://github.com/mumchristmas/RehireBar).
+
 RehireBar is derived from [Codex Status Touch Bar](https://github.com/binlabongbom/codex-status-touch-bar), originally created by Wongsakorn Uphonram and distributed under the MIT License.
 
 The original copyright and permission notice is preserved in `LICENSE`. RehireBar includes subsequent changes by RehireBar contributors. Source distributions retain both files; application bundles include them in `Contents/Resources/`.

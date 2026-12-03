@@ -14,14 +14,14 @@ a claim about a model's capabilities or availability.
 ## Where to configure
 
 Developers can edit `Resources/ModelDisplay.json` and rebuild. It is copied to
-`RehireBar.app/Contents/Resources/ModelDisplay.json` before signing.
+`Codex Touch Bar.app/Contents/Resources/ModelDisplay.json` before signing.
 
 To customize an installed app without rebuilding, copy the default document from
 this source checkout:
 
 ```bash
 mkdir -p "$HOME/Library/Application Support/RehireBar"
-cp -n Resources/ModelDisplay.json "$HOME/Library/Application Support/RehireBar/model-display.json"
+cp -n Resources/ModelDisplay.json "$HOME/Library/Application Support/Codex Touch Bar/model-display.json"
 ```
 
 Edit the copied file. Existing local settings are not overwritten by that command.

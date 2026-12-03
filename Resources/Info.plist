@@ -9,7 +9,7 @@
     <key>CFBundleExecutable</key>
     <string>RehireBar</string>
     <key>CFBundleIdentifier</key>
-    <string>com.damgood.RehireBar</string>
+    <string>io.github.suci-cpu.CodexTouchBar</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -19,20 +19,15 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.5.10</string>
+    <string>0.1.0</string>
     <key>CFBundleVersion</key>
-    <string>31</string>
+    <string>1</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>LSUIElement</key>
     <true/>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
-    <!-- build-app.sh selects the architecture-specific feed before signing. -->
-    <key>SUFeedURL</key>
-    <string>https://github.com/mumchristmas/RehireBar/releases/latest/download/appcast-arm64.xml</string>
-    <key>SUPublicEDKey</key>
-    <string>O7luDKPve3yXCRlCJahbhcE7iKT5g5/D1//8F2tI5U4=</string>
     <key>SUEnableAutomaticChecks</key>
     <false/>
     <key>SUAutomaticallyUpdate</key>

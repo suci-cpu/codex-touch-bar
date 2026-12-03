@@ -1,13 +1,13 @@
 # Diagnostics
 
-The `doctor` command is available in RehireBar 0.5.3 and later. It emits a versioned
+The `doctor` command emits a versioned
 JSON report that a person or agent can inspect before investigating a missing card.
 
 ```bash
-'/Applications/RehireBar.app/Contents/MacOS/RehireBar' doctor --json
+'/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar' doctor --json
 ```
 
-For a local build, use `dist/RehireBar.app/Contents/MacOS/RehireBar`. For a release
+For a local build, use `dist/Codex Touch Bar.app/Contents/MacOS/RehireBar`. For a release
 test, use the executable inside the app path recorded in `release/test/LAST-RUN.txt`.
 Running a bare SwiftPM executable can leave the app's version/build fields absent;
 the packaged bundle supplies those fields.
@@ -32,7 +32,7 @@ exits `1`. `doctor` without `--json` emits the same JSON.
 | `sources` | Expected local stores/directories and an IPC socket exist. Presence does not prove compatible data or a functioning protocol. |
 | `navigation` | A `codex://` handler is registered and whether it matches the configured desktop bundle. `taskOpening` stays `not-tested`; no URL is opened. |
 | `cache` | Age of each field's source observation. Rewriting the cache cannot refresh an older quota or context timestamp. Runtime task state is not stored in this cache. |
-| `taskOrder` | The saved `running-first` or `waiting-first` preference; missing/invalid settings use `running-first`. |
+| `taskOrder` | The saved task-order preference. Missing or invalid settings use `recent-activity`. |
 | `runtimeProbe`, `approvalDelivery` | Explicitly untested operations. Readiness must not be presented as successful navigation or approval delivery. |
 
 Cache freshness uses `fresh`, `stale` (still eligible), `expired`, `missing`,

@@ -1,55 +1,30 @@
-<p align="center">
-  <img src="Resources/AppIcon-1024.png" width="112" alt="RehireBar: one continuous strip with three task indicators">
-</p>
+# Codex Touch Bar
 
-# RehireBar
+A native macOS monitor for Codex sessions on MacBook Pro models with a physical Touch Bar. It shows remaining Codex quota, session states, elapsed time, model and reasoning effort, and context usage when recorded.
 
-**Your Touch Bar is back on the payroll.**
+[简体中文](README.zh-CN.md) · [Install](docs/INSTALLATION.md) · [Usage](docs/USAGE.md) · [Releases](https://github.com/suci-cpu/codex-touch-bar/releases)
 
-RehireBar is a native MacBook Pro Touch Bar monitor for local and remote AI tasks, model, context, and quota. Codex is built in; other agents connect through a status publisher.
+## What it does
 
-[简体中文](README.zh-CN.md) · [Docs](docs/README.md)
+- Shows available quota windows and reset times at the left edge.
+- Fits up to six complete session cards across the center. Swipe for more and tap a card to open its conversation.
+- Orders local and remote cards by recent activity. Cards keep the last recorded details when work finishes or fails.
+- Uses your existing managed SSH connection to read session metadata when desktop IPC cannot supply a live snapshot. The remote reader returns status, timing, model, and token counts. It uses noninteractive authentication and requires Python 3 on the SSH host.
+- Keeps a brightness button and a volume button at the right edge. Each opens a thumb-free adjustment track labeled in Chinese.
 
-![RehireBar hero: a close-up MacBook Pro Touch Bar with enlarged running and waiting task details](docs/assets/rehirebar-hero-en.png)
+## Requirements and build
 
-<sub>Illustrative composite with example task data. <a href="NOTICE.md#hero-images">Image credits</a>.</sub>
+Use macOS 15 or later on a MacBook Pro with a physical Touch Bar. Quota and local activity use Codex Desktop and its CLI. The first release is verified on an Intel MacBook Pro. The repository includes an Apple Silicon build configuration.
 
-**Full Touch Bar**
-
-![RehireBar on a physical Touch Bar: remaining quota, a running task, a remote waiting task, and an idle task](docs/assets/rehirebar-touchbar-en.png)
-
-<sub>Full, uncropped Touch Bar capture with example task names and values. Left: quota remaining and reset time. Each task: status, model/effort, and context used. Running tasks also show elapsed time.</sub>
-
-- See running, waiting, failed, syncing, and unknown task states.
-- Tap a task to open it. Swipe for the rest.
-- Unavailable data stays hidden. Stale active states expire.
-- Open across the full Touch Bar with Codex on the left and brightness and volume on the far right.
-
-## Install
-
-Requires **macOS 15+** and a **physical Touch Bar**. The Codex integration needs Codex CLI; task navigation needs Codex Desktop. See [tested clients and support boundaries](docs/COMPATIBILITY.md).
-
-Download **[Apple Silicon](https://github.com/mumchristmas/RehireBar/releases/download/v0.5.4/RehireBar-0.5.4-macos-arm64.zip)** or **[Intel](https://github.com/mumchristmas/RehireBar/releases/download/v0.5.4/RehireBar-0.5.4-macos-x86_64.zip)** from the [latest release](https://github.com/mumchristmas/RehireBar/releases/latest), verify its checksum, and move the extracted app to Applications.
-
-The app is ad-hoc signed and not notarized. See [Installation](docs/INSTALLATION.md) for first launch. Xcode is only needed to build from source:
+Download the Intel ZIP and its checksum from [Releases](https://github.com/suci-cpu/codex-touch-bar/releases), or build from source with Xcode and Swift 6:
 
 ```bash
 bash scripts/build-app.sh
-open 'dist/RehireBar.app'
+open 'dist/Codex Touch Bar.app'
 ```
 
-## Extend RehireBar
+See [Installation](docs/INSTALLATION.md) for checksum verification, first launch, and login items.
 
-Give this repository to the coding agent you already use and let it help connect your tools and build your own RehireBar. The interface docs, examples, and build scripts are already included.
+## License and attribution
 
-To connect another agent, build a status publisher that atomically writes to `~/Library/Application Support/RehireBar/agents/<provider>.json`. The existing UI reads the shared contract.
-
-- Start with the [interface contract](docs/integrations/AGENT-STATUS-INTERFACE.md), [JSON Schema](docs/integrations/agent-status-v1.schema.json), and [example document](docs/integrations/examples/minimal-agent-status.json).
-- Customize model abbreviations through the [model display interface](docs/integrations/MODEL-DISPLAY-INTERFACE.md), [rules and mapping tables](Resources/ModelDisplay.json), and [configuration Schema](docs/integrations/model-display-v1.schema.json).
-- For changes to the app itself, read [AGENTS.md](AGENTS.md), [Architecture](docs/ARCHITECTURE.md), and [Contributing](CONTRIBUTING.md).
-
-[Usage](docs/USAGE.md) · [Agent interface](docs/integrations/AGENT-STATUS-INTERFACE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
-
-Runs locally, with no project telemetry. Private macOS and Codex interfaces can change. Independent community project, not affiliated with Apple or OpenAI.
-
-Based on [Codex Status Touch Bar](https://github.com/binlabongbom/codex-status-touch-bar) by Wongsakorn Uphonram. [Attribution](NOTICE.md).
+[MIT](LICENSE). This community project is maintained by [suci-cpu](https://github.com/suci-cpu) and builds on [RehireBar](https://github.com/mumchristmas/RehireBar), which was derived from [Codex Status Touch Bar](https://github.com/binlabongbom/codex-status-touch-bar) by Wongsakorn Uphonram. See [NOTICE.md](NOTICE.md) for the full attribution and bundled components.

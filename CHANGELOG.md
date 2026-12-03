@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Codex Touch Bar 0.1.0 — 2026-12-03
+
 ### Changed
 
 - Display the local app as Codex Touch Bar in macOS and in its menu.

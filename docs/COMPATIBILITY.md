@@ -1,6 +1,6 @@
 # Compatibility
 
-RehireBar is a native macOS Touch Bar monitor. Codex is the built-in integration;
+Codex Touch Bar is a native macOS Touch Bar monitor. Codex is the built-in integration;
 other agents publish the [shared status contract](integrations/AGENT-STATUS-INTERFACE.md).
 No Claude Code or OpenCode adapter is bundled with the app.
 
@@ -21,7 +21,7 @@ exact-thread acknowledgement from Desktop.
 
 ## Desktop identity
 
-RehireBar locates Desktop by its Bundle ID, which can differ from the visible
+Codex Touch Bar locates Desktop by its Bundle ID, which can differ from the visible
 application name. The default is `com.openai.codex`; use
 [doctor](DIAGNOSTICS.md) to check the installed application and CLI.
 See [custom Codex locations](INSTALLATION.md#custom-codex-locations) when an
@@ -37,7 +37,9 @@ includes the 2018–2020 Intel Touch Bar MacBook Pro generations; it does not in
 the 2016–2017 models. Supporting their older operating systems requires a separate
 API and hardware validation effort.
 
-| Check | Current evidence |
+The RehireBar observations below describe inherited integration behavior.
+
+| Check | Evidence |
 | --- | --- |
 | Live quota collection after bundled CLI relocation | RehireBar 0.5.9 source with the Unreleased path fix; macOS 27.0, native arm64; desktop 26.924.22138 (11645), CLI 0.158.0-alpha.2.1. The production executable resolver and app-server runner successfully fetched a fresh weekly quota through `codex-cli/bin/codex` while the old local symlink was broken. Physical Touch Bar presentation and installed-app replacement were not tested. |
 | Live task discovery after Desktop catalog migration | RehireBar 0.5.9 build 20 with the Unreleased catalog fix, macOS 27.0.0, MacBookPro17,1, native arm64; desktop 26.1111.21308 (27194), CLI 0.169.0-alpha.11.1. The local test bundle recovered a running remote task absent from the old catalog and published both the local and remote RUN tasks ahead of inactive tasks across multiple refreshes. |
@@ -46,7 +48,7 @@ API and hardware validation effort.
 | Automated regressions and release archives | [0.5.3 CI](https://github.com/mumchristmas/RehireBar/actions/runs/34022349228) passed 262 XCTest cases on both Apple silicon and Intel macOS runners and checked their native release archives. |
 | Three RUN tasks plus one WAIT | Regression case for both ordering modes; waiting-first puts WAIT ahead of the three RUN cards. |
 | Expired WAIT / lost source | Regression evidence: state becomes unknown and loses waiting priority. |
-| Native Intel Touch Bar behavior | Not yet accepted on physical Intel hardware. |
+| Codex Touch Bar on Intel | Tested on a 16-inch 2019 MacBook Pro (MacBookPro16,1) with macOS 26.6.2. |
 | Intel executable | Native Intel CI checks the executable and tests; it does not validate physical Touch Bar behavior. |
 | `codex://` registration | A readiness check; actual card navigation requires a user tap and confirmation of the destination task. |
 | Approval answer delivery | Explicit registration and confirmed delivery must be tested together on the target desktop version. |

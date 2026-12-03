@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SOURCE_APP="${1:-$ROOT/dist/RehireBar.app}"
+SOURCE_APP="${1:-$ROOT/dist/Codex Touch Bar.app}"
 EXPECTED_ARCH="${2:-}"
 
 if [[ ! -d "$SOURCE_APP" ]]; then
@@ -16,7 +16,7 @@ fi
 
 STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-verify.XXXXXX")"
 trap 'rm -rf "$STAGE_ROOT"' EXIT
-STAGED_APP="$STAGE_ROOT/RehireBar.app"
+STAGED_APP="$STAGE_ROOT/Codex Touch Bar.app"
 
 COPYFILE_DISABLE=1 ditto --norsrc "$SOURCE_APP" "$STAGED_APP"
 xattr -cr "$STAGED_APP"
@@ -88,10 +88,14 @@ for entry in [app, *app.rglob('*')]:
     assert mode == expected, (str(entry.relative_to(app)), oct(mode))
 with open(sys.argv[1], 'rb') as source:
     info = plistlib.load(source)
-url = urlparse(info['SUFeedURL'])
-assert url.scheme == 'https' and url.hostname and not url.username and not url.password
-assert url.path.endswith('/appcast-' + sys.argv[2] + '.xml')
-assert len(base64.b64decode(info['SUPublicEDKey'], validate=True)) == 32
+feed_url = info.get('SUFeedURL')
+public_key = info.get('SUPublicEDKey')
+assert bool(feed_url) == bool(public_key), 'An update feed and its public key must be configured together'
+if feed_url:
+    url = urlparse(feed_url)
+    assert url.scheme == 'https' and url.hostname and not url.username and not url.password
+    assert url.path.endswith('/appcast-' + sys.argv[2] + '.xml')
+    assert len(base64.b64decode(public_key, validate=True)) == 32
 for setting in ('SUEnableAutomaticChecks', 'SUAutomaticallyUpdate', 'SUAllowsAutomaticUpdates', 'SUEnableSystemProfiling'):
     assert info.get(setting) is False, setting
 for setting in ('SURequireSignedFeed', 'SUVerifyUpdateBeforeExtraction'):

@@ -9,7 +9,7 @@ private Touch Bar API, or imitate Codex Desktop.
 Write one file per provider to:
 
 ```text
-~/Library/Application Support/RehireBar/agents/<provider>.json
+~/Library/Application Support/Codex Touch Bar/agents/<provider>.json
 ```
 
 Replace the file atomically: write a sibling temporary file, then rename it over

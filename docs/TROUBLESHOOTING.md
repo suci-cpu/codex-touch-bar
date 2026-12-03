@@ -16,7 +16,7 @@ for publisher validation and the one-time manual upgrade from older versions.
 In RehireBar 0.5.3 and later, run the installed executable with `doctor --json`:
 
 ```bash
-'/Applications/RehireBar.app/Contents/MacOS/RehireBar' doctor --json
+'/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar' doctor --json
 ```
 
 This reports desktop and CLI versions, physical Touch Bar detection, source
@@ -41,7 +41,7 @@ path recorded by `scripts/test-release.sh`.
 
    ```bash
    pkill -x RehireBar || true
-   open '/Applications/RehireBar.app'
+   open '/Applications/Codex Touch Bar.app'
    ```
 
 The helper intentionally does not restart macOS Touch Bar services.
