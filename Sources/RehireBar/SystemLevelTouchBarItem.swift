@@ -70,6 +70,9 @@ final class SystemLevelSliderItem: NSSliderTouchBarItem {
         maximumSliderWidth = TouchBarLayout.systemSliderWidth
         target = self
         action = #selector(adjustLevel)
+        // Replacing the cell drops the slider's own action wiring.
+        slider.target = self
+        slider.action = #selector(adjustLevel)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -81,7 +84,7 @@ final class SystemLevelSliderItem: NSSliderTouchBarItem {
     }
 
     @objc private func adjustLevel() {
-        write(Float(doubleValue))
+        write(slider.floatValue)
     }
 }
 

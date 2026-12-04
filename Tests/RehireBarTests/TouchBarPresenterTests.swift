@@ -48,6 +48,22 @@ final class TouchBarPresenterTests: XCTestCase {
         XCTAssertEqual(scrubber.itemAlignment, .leading)
     }
 
+    func testLevelSliderWritesValuesThroughItsOwnControlAction() throws {
+        for control in SystemLevel.allCases {
+            var writes: [Float] = []
+            let item = SystemLevelSliderItem(control: control, read: { 0.4 }, write: { writes.append($0) })
+            item.refreshLevel()
+            XCTAssertTrue(writes.isEmpty)
+            XCTAssertTrue(item.slider.isContinuous)
+
+            let slider = item.slider
+            let action = try XCTUnwrap(slider.action)
+            slider.floatValue = 0.625
+            XCTAssertTrue(slider.sendAction(action, to: slider.target))
+            XCTAssertEqual(writes, [0.625])
+        }
+    }
+
     func testSystemButtonsShowSwitchAndCloseTheirInlineSlider() throws {
         let presenter = TouchBarPresenter(bridge: UnavailableBridge(), fullWidth: true, logger: { _ in })
         let originalLayout = presenter.displayedItemIdentifiers

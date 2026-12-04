@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## Codex Touch Bar 0.1.2 — 2026-12-04
+
+### Fixed
+
+- Reconnect brightness and volume slider actions so dragging the tracks changes the system levels.
+
 ## Codex Touch Bar 0.1.1 — 2026-12-03
 
 ### Fixed
