@@ -12,6 +12,29 @@ enum AutoContinueOption: String, CaseIterable {
     }
 }
 
+enum AutoContinueHost: Hashable, Sendable {
+    case local
+    case ssh(String)
+
+    init?(session: CurrentSessionSnapshot) {
+        switch session.hostKind {
+        case .local where session.hostID == "local":
+            self = .local
+        case .ssh:
+            guard let alias = SSHRemoteRolloutProvider.managedAlias(for: session.hostID) else { return nil }
+            self = .ssh(alias)
+        default: return nil
+        }
+    }
+
+    func attemptKey(threadID: String) -> String {
+        switch self {
+        case .local: threadID // Preserve the existing local attempt history.
+        case .ssh(let alias): "remote-ssh-codex-managed:\(alias)/\(threadID)"
+        }
+    }
+}
+
 @MainActor
 final class AutoContinueSettings {
     private static let attemptsKey = "autoContinueAttempts"
@@ -29,14 +52,14 @@ final class AutoContinueSettings {
         defaults.set(!isEnabled(option), forKey: option.rawValue)
     }
 
-    func claim(threadID: String, after lastSuccessfulTurn: Date?, now: Date) -> Bool {
+    func claim(key: String, after lastSuccessfulTurn: Date?, now: Date) -> Bool {
         var attempts = defaults.dictionary(forKey: Self.attemptsKey) as? [String: Date] ?? [:]
-        if let attempt = attempts[threadID], (lastSuccessfulTurn ?? .distantPast) <= attempt {
+        if let attempt = attempts[key], (lastSuccessfulTurn ?? .distantPast) <= attempt {
             return false
         }
         // Record the attempt before any write. A disconnect can hide a successful
         // delivery, and a second failure must not create a retry loop.
-        attempts[threadID] = now
+        attempts[key] = now
         defaults.set(attempts, forKey: Self.attemptsKey)
         return true
     }
@@ -120,6 +143,7 @@ struct AutoContinueGoal: Decodable, Equatable {
 }
 
 protocol AutoContinueConnection: Sendable {
+    func loadedThreads() async throws -> Set<String>
     func turns(threadID: String) async throws -> [AutoContinueTurn]
     func goal(threadID: String) async throws -> AutoContinueGoal?
     func isIdle(threadID: String) async throws -> Bool
@@ -130,14 +154,15 @@ protocol AutoContinueConnection: Sendable {
 @MainActor
 final class AutoContinueCoordinator {
     private let settings: AutoContinueSettings
-    private let connect: @Sendable () async throws -> any AutoContinueConnection
+    private let connect: @Sendable (AutoContinueHost) async throws -> any AutoContinueConnection
     private let now: @MainActor () -> Date
-    private var task: Task<Void, Never>?
+    private var tasks: [AutoContinueHost: Task<Void, Never>] = [:]
+    private var nextCheck: [AutoContinueHost: Date] = [:]
 
     init(
         settings: AutoContinueSettings,
-        connect: @escaping @Sendable () async throws -> any AutoContinueConnection = {
-            try await CodexRecoveryConnection.open()
+        connect: @escaping @Sendable (AutoContinueHost) async throws -> any AutoContinueConnection = {
+            try await CodexRecoveryConnection.open(host: $0)
         },
         now: @escaping @MainActor () -> Date = { .now }
     ) {
@@ -147,35 +172,38 @@ final class AutoContinueCoordinator {
     }
 
     func observe(_ sessions: [CurrentSessionSnapshot]) {
-        guard task == nil, AutoContinueOption.allCases.contains(where: settings.isEnabled) else { return }
-        var seen = Set<String>()
-        let candidates = sessions.compactMap { session -> String? in
-            guard !session.isPlaceholder, session.providerID == "codex", session.hostKind == .local,
-                  session.hostID == "local", session.executionState == .error,
-                  let observed = session.executionStateObservedAt,
-                  (0...300).contains(now().timeIntervalSince(observed)),
-                  let id = session.threadID, let uuid = UUID(uuidString: id),
-                  seen.insert(uuid.uuidString.lowercased()).inserted else { return nil }
-            return uuid.uuidString.lowercased()
+        guard AutoContinueOption.allCases.contains(where: settings.isEnabled) else { return }
+        var groups: [AutoContinueHost: Set<String>] = [:]
+        for session in sessions {
+            guard session.providerID == "codex", !session.isPlaceholder, session.executionState != .waiting,
+                  let host = AutoContinueHost(session: session), let id = session.threadID,
+                  let uuid = UUID(uuidString: id) else { continue }
+            groups[host, default: []].insert(uuid.uuidString.lowercased())
         }
-        guard !candidates.isEmpty else { return }
-        task = Task { [weak self] in
-            guard let self else { return }
-            defer { self.task = nil }
-            guard let connection = try? await self.connect() else { return }
-            for threadID in candidates {
-                guard !Task.isCancelled,
-                      AutoContinueOption.allCases.contains(where: self.settings.isEnabled) else { return }
-                try? await self.recover(threadID: threadID, using: connection)
+        for (host, ids) in groups where tasks[host] == nil && now() >= (nextCheck[host] ?? .distantPast) {
+            nextCheck[host] = now().addingTimeInterval(12)
+            tasks[host] = Task { [weak self] in
+                guard let self else { return }
+                defer { self.tasks[host] = nil }
+                guard let connection = try? await self.connect(host),
+                      let loaded = try? await connection.loadedThreads() else { return }
+                // Rollout task_complete can also close a failed turn. The owner
+                // supplies the latest turn status and the authoritative error.
+                for id in ids.intersection(loaded).sorted() {
+                    guard !Task.isCancelled,
+                          AutoContinueOption.allCases.contains(where: self.settings.isEnabled) else { return }
+                    try? await self.recover(threadID: id, host: host, using: connection)
+                }
             }
         }
     }
 
     func stop() {
-        task?.cancel()
+        for task in tasks.values { task.cancel() }
+        nextCheck.removeAll()
     }
 
-    func recover(threadID: String, using connection: any AutoContinueConnection) async throws {
+    func recover(threadID: String, host: AutoContinueHost, using connection: any AutoContinueConnection) async throws {
         let turns = try await connection.turns(threadID: threadID)
         guard let failed = turns.first, failed.isRecoverable(at: now()) else { return }
         let goal = try await connection.goal(threadID: threadID)
@@ -191,7 +219,7 @@ final class AutoContinueCoordinator {
               try await connection.isIdle(threadID: threadID),
               settings.isEnabled(option), !Task.isCancelled else { return }
         let lastSuccess = turns.first { $0.status == "completed" }?.completedDate
-        guard settings.claim(threadID: threadID, after: lastSuccess, now: now()) else { return }
+        guard settings.claim(key: host.attemptKey(threadID: threadID), after: lastSuccess, now: now()) else { return }
         switch option {
         case .goal: try await connection.restoreGoal(threadID: threadID)
         case .ordinary: try await connection.continueOrdinary(threadID: threadID, after: failed)

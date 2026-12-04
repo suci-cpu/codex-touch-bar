@@ -81,10 +81,12 @@ reports a transient connection or service error, and that the owning app-server
 reports no active turn. An attempt is recorded locally before sending. Another
 attempt for that conversation requires a later successful turn.
 
-Automatic continuation requires the local Codex app-server that owns the
-conversation to expose its Unix control socket. Remote cards, unavailable Goal
-state, manually paused Goals, and sessions that require your input remain for
-manual handling.
+For local and managed SSH conversations, the app checks the threads loaded
+by each host’s running Codex app-server. For SSH it uses the catalog’s SSH
+alias, noninteractive public-key or agent authentication, a trusted host key,
+and the remote `codex app-server proxy` command. The Goal and latest turn are
+read from that host. Cloud or device-paired sessions that only publish status
+have no control connection through this integration.
 
 ## Use CLI display mode without Codex Desktop
 

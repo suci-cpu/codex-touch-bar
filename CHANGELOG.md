@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Check the owning app-server for local and managed SSH conversations when automatic continuation is enabled.
+
 ### Added
 
 - Add two opt-in menu switches to restore an existing Goal or send `继续` to an ordinary local Codex conversation after a confirmed transient turn failure.

@@ -345,7 +345,7 @@ final class CodexDesktopIPCClient: DesktopThreadSnapshotFetching, Sendable {
         }
     }
 
-    private static func configure(_ descriptor: Int32, timeoutSeconds: Int) throws {
+    static func configure(_ descriptor: Int32, timeoutSeconds: Int) throws {
         var timeout = timeval(tv_sec: timeoutSeconds, tv_usec: 0)
         guard setsockopt(
             descriptor,

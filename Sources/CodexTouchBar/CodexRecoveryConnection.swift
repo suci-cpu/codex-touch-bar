@@ -13,6 +13,17 @@ actor CodexRecoveryConnection: AutoContinueConnection {
         self.socket = socket
     }
 
+    static func open(host: AutoContinueHost) async throws -> CodexRecoveryConnection {
+        switch host {
+        case .local: return try await open()
+        case .ssh(let alias):
+            let socket = try await RecoveryWebSocket.run { try RecoveryWebSocket(sshAlias: alias) }
+            let client = CodexRecoveryConnection(socket: socket)
+            try await client.initialize()
+            return client
+        }
+    }
+
     static func open(controlSocket: URL = defaultControlSocket()) async throws -> CodexRecoveryConnection {
         let socket = try await RecoveryWebSocket.run { try RecoveryWebSocket(url: controlSocket) }
         let client = CodexRecoveryConnection(socket: socket)
@@ -31,8 +42,22 @@ actor CodexRecoveryConnection: AutoContinueConnection {
             "capabilities": ["experimentalApi": true, "requestAttestation": false],
         ])
         let socket = self.socket
-        try await RecoveryWebSocket.run {
+        try await RecoveryWebSocket.run(on: socket.ioQueue) {
             try socket.send(Data(#"{"method":"initialized"}"#.utf8), opcode: 1)
+        }
+    }
+
+    func loadedThreads() async throws -> Set<String> {
+        struct Page: Decodable { let data: [String]; let nextCursor: String? }
+        var ids = Set<String>()
+        var cursors = Set<String>()
+        var params: [String: Any] = ["limit": 100]
+        while true {
+            let page: Page = try await request("thread/loaded/list", params)
+            ids.formUnion(page.data.map { $0.lowercased() })
+            guard let cursor = page.nextCursor else { return ids }
+            guard cursors.insert(cursor).inserted else { throw CodexAppServerError.invalidResponse }
+            params["cursor"] = cursor
         }
     }
 
@@ -87,7 +112,7 @@ actor CodexRecoveryConnection: AutoContinueConnection {
             "id": id, "method": method, "params": params,
         ])
         let socket = self.socket
-        return try await RecoveryWebSocket.run {
+        return try await RecoveryWebSocket.run(on: socket.ioQueue) {
             let deadline = DispatchTime.now() + .seconds(4)
             try socket.send(payload, opcode: 1)
             for _ in 0..<128 {
@@ -141,12 +166,13 @@ actor CodexRecoveryConnection: AutoContinueConnection {
 /// The app-server's Unix endpoint speaks WebSocket. Socket I/O is serialized on
 /// the utility queue; the receiver owns the descriptor for its entire lifetime.
 private final class RecoveryWebSocket: @unchecked Sendable {
-    private static let queue = DispatchQueue(label: "io.github.suci-cpu.CodexTouchBar.recovery-socket", qos: .utility)
+    let ioQueue = DispatchQueue(label: "io.github.suci-cpu.CodexTouchBar.recovery-socket", qos: .utility)
     private static let maximumMessageBytes = 1_048_576
     private let descriptor: Int32
+    private var ssh: Process?
 
     static func run<Value: Sendable>(
-        _ operation: @escaping @Sendable () throws -> Value
+        on queue: DispatchQueue = .global(qos: .utility), _ operation: @escaping @Sendable () throws -> Value
     ) async throws -> Value {
         try Task.checkCancellation()
         return try await withCheckedThrowingContinuation { continuation in
@@ -172,7 +198,43 @@ private final class RecoveryWebSocket: @unchecked Sendable {
         descriptor = socket
     }
 
-    deinit { Darwin.close(descriptor) }
+    init(sshAlias: String) throws {
+        guard SSHRemoteRolloutProvider.managedAlias(for: "remote-ssh-codex-managed:" + sshAlias) == sshAlias
+        else { throw CodexAppServerError.unavailable }
+
+        var pair: [Int32] = [-1, -1]
+        guard socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0 else { throw POSIXError(.ENOTCONN) }
+        let stream = FileHandle(fileDescriptor: pair[1], closeOnDealloc: true)
+        defer { try? stream.close() }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
+        // app-server proxy relays raw bytes to the existing remote control socket.
+        // EOF on its stdin ends the relay even if the Touch Bar helper exits.
+        process.arguments = ["-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes",
+                             "-o", "ConnectTimeout=4", "-o", "ClearAllForwardings=yes",
+                             "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
+                             "--", sshAlias, "exec codex app-server proxy"]
+        process.standardInput = stream
+        process.standardOutput = stream
+        process.standardError = FileHandle.nullDevice
+        do {
+            guard fcntl(pair[0], F_SETFD, FD_CLOEXEC) == 0 else { throw POSIXError(.EBADF) }
+            try CodexDesktopIPCClient.configure(pair[0], timeoutSeconds: 4)
+            try process.run()
+            try Self.upgrade(descriptor: pair[0])
+        } catch {
+            Darwin.close(pair[0])
+            if process.isRunning { process.terminate() }
+            throw error
+        }
+        descriptor = pair[0]
+        ssh = process
+    }
+
+    deinit {
+        Darwin.close(descriptor)
+        if let ssh, ssh.isRunning { ssh.terminate() }
+    }
 
     private static func upgrade(descriptor: Int32) throws {
         let key = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }).base64EncodedString()
