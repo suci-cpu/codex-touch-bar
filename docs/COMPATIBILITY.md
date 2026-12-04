@@ -31,8 +31,7 @@ delivery works with a particular release.
 
 ## Hardware and acceptance boundaries
 
-Both architectures require **macOS 15 or later and a physical Touch Bar**. The Intel
-ZIP does not lower that requirement. Apple's [Sequoia compatibility list](https://support.apple.com/en-us/120282)
+Both architectures require **macOS 15 or later**. Dock Bar uses the screen beside the bottom Dock. The hardware display requires a physical Touch Bar. Apple's [Sequoia compatibility list](https://support.apple.com/en-us/120282)
 includes the 2018–2020 Intel Touch Bar MacBook Pro generations; it does not include
 the 2016–2017 models. Supporting their older operating systems requires a separate
 API and hardware validation effort.

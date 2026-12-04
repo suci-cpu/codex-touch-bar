@@ -12,6 +12,10 @@ protocol ApplicationMenuManaging: AnyObject {
 final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenuDelegate, NSMenuItemValidation {
     private let statusBar: NSStatusBar
     private let onShow: @MainActor () -> Void
+    private let hasTouch: @MainActor () -> Bool
+    private let touchEnabled: @MainActor () -> Bool
+    private let dockEnabled: @MainActor () -> Bool
+    private let onToggleDock: @MainActor () -> Void
     private let onQuit: @MainActor () -> Void
     private let sortMode: @MainActor () -> SessionSortMode
     private let onSortModeChange: @MainActor (SessionSortMode) -> Void
@@ -31,6 +35,10 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     init(
         statusBar: NSStatusBar = .system,
         onShow: @escaping @MainActor () -> Void,
+        hasTouch: @escaping @MainActor () -> Bool = { true },
+        touchEnabled: @escaping @MainActor () -> Bool = { true },
+        dockEnabled: @escaping @MainActor () -> Bool = { false },
+        onToggleDock: @escaping @MainActor () -> Void = {},
         onQuit: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) },
         sortMode: @escaping @MainActor () -> SessionSortMode = { .runningFirst },
         onSortModeChange: @escaping @MainActor (SessionSortMode) -> Void = { _ in },
@@ -46,6 +54,10 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     ) {
         self.statusBar = statusBar
         self.onShow = onShow
+        self.hasTouch = hasTouch
+        self.touchEnabled = touchEnabled
+        self.dockEnabled = dockEnabled
+        self.onToggleDock = onToggleDock
         self.onQuit = onQuit
         self.sortMode = sortMode
         self.onSortModeChange = onSortModeChange
@@ -87,11 +99,11 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
             )
         }
         menu.addItem(.separator())
-        menu.addItem(
-            withTitle: "Show Touch Bar",
-            action: #selector(showTouchBar),
-            keyEquivalent: ""
-        )
+        let touch = menu.addItem(withTitle: "Show Touch Bar", action: #selector(showTouchBar), keyEquivalent: "")
+        touch.state = target.touchEnabled() ? .on : .off
+        touch.isEnabled = target.hasTouch()
+        let dock = menu.addItem(withTitle: "Show Dock Bar", action: #selector(showDockBar), keyEquivalent: "")
+        dock.state = target.dockEnabled() ? .on : .off
         menu.addItem(.separator())
         let agentsItem = NSMenuItem(title: "Agents", action: nil, keyEquivalent: "")
         let agentsMenu = NSMenu(title: "Agents")
@@ -148,6 +160,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     }
 
     @objc private func showTouchBar() { onShow() }
+    @objc private func showDockBar() { onToggleDock() }
     @objc private func quit() { onQuit() }
     @objc private func checkForUpdates() {
         guard updater.canCheckForUpdates else { return }
@@ -155,6 +168,11 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(showTouchBar) {
+            menuItem.state = touchEnabled() ? .on : .off
+            return hasTouch()
+        }
+        if menuItem.action == #selector(showDockBar) { menuItem.state = dockEnabled() ? .on : .off }
         if menuItem.action == #selector(checkForUpdates) { return updater.canCheckForUpdates }
         return menuItem.action != nil
     }

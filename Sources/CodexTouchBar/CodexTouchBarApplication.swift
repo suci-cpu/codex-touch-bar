@@ -33,6 +33,7 @@ final class CodexTouchBarApplication {
         applicationMenu: (any ApplicationMenuManaging)? = nil
     ) -> CodexTouchBarApplication {
         let defaults = UserDefaults.standard
+        let displays = (presenter as? TouchBarPresenter).map { BarDisplays(touch: $0, defaults: defaults) }
         let agentSettings = AgentMenuSettings(defaults: defaults)
         let autoContinueSettings = AutoContinueSettings(defaults: defaults)
         let agentDirectory = AgentStatusDirectoryProvider()
@@ -94,7 +95,7 @@ final class CodexTouchBarApplication {
             statusFetcher: statusProvider,
             startupStatusFetcher: startupStatusProvider,
             liveStatusFetcher: liveStatusProvider,
-            presenter: presenter,
+            presenter: displays as (any UsagePresenting)? ?? presenter,
             statusPublisher: statusPublisher,
             statusCache: statusCache,
             selectedThreadMonitor: selectedThreadTracker,
@@ -109,7 +110,11 @@ final class CodexTouchBarApplication {
             ConversationApprovalCoordinator(store: approvalStore, presenter: $0)
         }
         let resolvedApplicationMenu = applicationMenu ?? ApplicationMenuController(
-            onShow: { [weak coordinator] in coordinator?.restoreFromApplicationMenu() },
+            onShow: { displays?.toggleTouch() },
+            hasTouch: { displays?.hasTouchBar == true },
+            touchEnabled: { displays?.showsTouch == true },
+            dockEnabled: { displays?.showsDock == true },
+            onToggleDock: { displays?.toggleDock() },
             sortMode: { SessionSortMode(preference: defaults.string(forKey: SessionSortMode.preferenceKey)) },
             onSortModeChange: { [weak coordinator] mode in
                 defaults.set(mode.rawValue, forKey: SessionSortMode.preferenceKey)

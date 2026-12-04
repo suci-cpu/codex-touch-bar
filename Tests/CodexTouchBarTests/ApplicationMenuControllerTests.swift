@@ -71,7 +71,7 @@ final class ApplicationMenuControllerTests: XCTestCase {
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["Codex Touch Bar 0.2.0 (4)", "Show Touch Bar", "Agents", "Task order", "自动继续", "Quit Codex Touch Bar"]
+            ["Codex Touch Bar 0.2.0 (4)", "Show Touch Bar", "Show Dock Bar", "Agents", "Task order", "自动继续", "Quit Codex Touch Bar"]
         )
         XCTAssertEqual(menu.items.last?.keyEquivalent, "q")
         XCTAssertTrue(menu.items.allSatisfy { $0.isSeparatorItem || $0.submenu != nil || $0.target === controller })
@@ -80,6 +80,22 @@ final class ApplicationMenuControllerTests: XCTestCase {
         }
         XCTAssertEqual(showCount, 1)
         XCTAssertEqual(quitCount, 1)
+    }
+
+    func testScreenSwitchIsAvailableWithoutPhysicalHardware() throws {
+        var dockEnabled = false
+        let controller = ApplicationMenuController(onShow: {}, hasTouch: { false },
+            touchEnabled: { false }, dockEnabled: { dockEnabled }, onToggleDock: { dockEnabled.toggle() })
+        let menu = ApplicationMenuController.makeMenu(target: controller)
+        let physical = try XCTUnwrap(menu.item(withTitle: "Show Touch Bar"))
+        let dock = try XCTUnwrap(menu.item(withTitle: "Show Dock Bar"))
+        XCTAssertFalse(controller.validateMenuItem(physical))
+        XCTAssertTrue(controller.validateMenuItem(dock))
+        XCTAssertEqual(dock.state, .off)
+        XCTAssertTrue(NSApplication.shared.sendAction(try XCTUnwrap(dock.action), to: dock.target, from: dock))
+        XCTAssertTrue(controller.validateMenuItem(dock))
+        XCTAssertEqual(dock.state, .on)
+        XCTAssertEqual(physical.state, .off)
     }
 
     func testAutoContinueMenuPersistsIndependentOptInSwitches() throws {

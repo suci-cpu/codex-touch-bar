@@ -1,6 +1,6 @@
 # Codex Touch Bar
 
-A native macOS monitor for Codex sessions on MacBook Pro models with a physical Touch Bar. It shows remaining Codex quota, session states, elapsed time, model and reasoning effort, and context usage when recorded.
+A native macOS monitor for Codex sessions beside the bottom Dock or on a physical Touch Bar. It shows remaining Codex quota, session states, elapsed time, model and reasoning effort, and context usage when recorded.
 
 [简体中文](README.zh-CN.md) · [Install](docs/INSTALLATION.md) · [Usage](docs/USAGE.md) · [Releases](https://github.com/suci-cpu/codex-touch-bar/releases)
 
@@ -11,14 +11,15 @@ A native macOS monitor for Codex sessions on MacBook Pro models with a physical 
 ## What it does
 
 - Shows available quota windows and reset times at the left edge.
-- Fits up to six complete session cards across the center. Swipe for more and tap a card to open its conversation.
+- On the physical Touch Bar, fits up to six complete session cards across the center. Swipe for more and tap a card to open its conversation.
 - Orders local and remote cards by recent activity. Cards keep the last recorded details when work finishes or fails.
 - Uses your existing managed SSH connection to read session metadata when desktop IPC cannot supply a live snapshot. The remote reader returns status, timing, model, and token counts. It uses noninteractive authentication and requires Python 3 on the SSH host.
-- Keeps a brightness button and a volume button at the right edge. Each opens a thumb-free adjustment track labeled in Chinese.
+- Dock Bar shows host, model, duration, and context token counts. Both sides share a scroll position and adapt to Dock resizing.
+- The physical Touch Bar keeps a brightness button and a volume button at the right edge. Each opens a thumb-free adjustment track labeled in Chinese.
 
 ## Requirements and build
 
-Use macOS 15 or later on a MacBook Pro with a physical Touch Bar. Quota and local activity use Codex Desktop and its CLI. The first release is verified on an Intel MacBook Pro. The repository includes an Apple Silicon build configuration.
+Use macOS 15 or later. The physical display option requires a Touch Bar MacBook Pro. Quota and local activity use Codex Desktop and its CLI. The first release is verified on an Intel MacBook Pro. The repository includes an Apple Silicon build configuration.
 
 Download the Intel ZIP and its checksum from [Releases](https://github.com/suci-cpu/codex-touch-bar/releases), or build from source with Xcode and Swift 6:
 

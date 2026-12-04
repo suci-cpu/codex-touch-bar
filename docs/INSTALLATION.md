@@ -1,6 +1,6 @@
 # Installation
 
-Codex Touch Bar requires macOS 15 or later and a MacBook Pro with a physical Touch Bar. Use the ChatGPT desktop app with Codex and its bundled or installed Codex CLI.
+Codex Touch Bar requires macOS 15 or later. Choose **Show Dock Bar** for the screen display or **Show Touch Bar** on a MacBook Pro with a physical Touch Bar. Use the ChatGPT desktop app with Codex and its bundled or installed Codex CLI.
 
 ## Install a release
 

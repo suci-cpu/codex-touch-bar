@@ -10,6 +10,8 @@
 
 ### Added
 
+- Add an adaptive screen bar beside the bottom Dock and separate persistent menu switches for physical and screen bars.
+
 - Add two opt-in menu switches to restore an existing Goal or send `继续` to an ordinary local Codex conversation after a confirmed transient turn failure.
 
 ## Codex Touch Bar 0.2.0 — 2026-12-04

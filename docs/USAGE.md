@@ -10,8 +10,14 @@ See [Updates and release packaging](UPDATES.md).
 
 Tap the sun or speaker button to show its slider next to the two buttons. Tap the same button again to close the slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
 
-The menu-bar app icon provides **Show Touch Bar** to restore the full bar,
-**Task order** to choose monitoring priority, and **Quit Codex Touch Bar** to return the bar to macOS.
+**Show Touch Bar** and **Show Dock Bar** are independent, saved menu switches.
+The physical bar is available on supported hardware. The screen bar follows
+the bottom Dock on its display, placing quota at the lower left and conversation
+cards on both sides of the Dock. Both surfaces are enabled on first use where
+available. Scroll over either group for more conversations, click a card to
+open its task, or click quota to refresh. Hover for the full model, host, and
+exact context counts. Dock Bar withdraws when the Dock disappears or moves to
+the side. **Task order** applies to both displays.
 
 ## Read the status groups
 
@@ -130,6 +136,6 @@ it never requests presentation or restarts the app.
 The private presentation bridge has no reliable system-dismissal callback. Each
 explicit opening action gets at most one immediate composition-reset retry if
 its presentation call fails. There is no delayed recovery. If the display later
-needs restoring, tap the icon or choose **Show Touch Bar** again.
+needs restoring, tap the restore icon or switch **Show Touch Bar** off and back on.
 
 The app does not keep the physical display awake and does not prevent normal system sleep. User keyboard or mouse activity remains governed by macOS power settings.
