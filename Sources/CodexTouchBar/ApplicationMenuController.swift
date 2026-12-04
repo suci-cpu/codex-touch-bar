@@ -20,6 +20,8 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     private let agentSettings: AgentMenuSettings
     private let agentEntries: @MainActor () async -> [AgentMenuEntry]
     private let onAgentSettingsChange: @MainActor () -> Void
+    private let autoContinueSettings: AutoContinueSettings
+    private let onAutoContinueChange: @MainActor () -> Void
     private var knownAgents: [String: AgentMenuEntry] = [
         "codex": .init(providerID: "codex", observedAt: nil)
     ]
@@ -38,7 +40,9 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         agentEntries: @escaping @MainActor () async -> [AgentMenuEntry] = {
             [.init(providerID: "codex", observedAt: nil)]
         },
-        onAgentSettingsChange: @escaping @MainActor () -> Void = {}
+        onAgentSettingsChange: @escaping @MainActor () -> Void = {},
+        autoContinueSettings: AutoContinueSettings = AutoContinueSettings(),
+        onAutoContinueChange: @escaping @MainActor () -> Void = {}
     ) {
         self.statusBar = statusBar
         self.onShow = onShow
@@ -50,6 +54,8 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         self.agentSettings = agentSettings
         self.agentEntries = agentEntries
         self.onAgentSettingsChange = onAgentSettingsChange
+        self.autoContinueSettings = autoContinueSettings
+        self.onAutoContinueChange = onAutoContinueChange
     }
 
     func start() {
@@ -109,6 +115,18 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         }
         orderItem.submenu = orderMenu
         menu.addItem(orderItem)
+        let autoContinueItem = NSMenuItem(title: "自动继续", action: nil, keyEquivalent: "")
+        let autoContinueMenu = NSMenu(title: autoContinueItem.title)
+        autoContinueMenu.delegate = target
+        for option in AutoContinueOption.allCases {
+            let item = NSMenuItem(title: option.title, action: #selector(toggleAutoContinue(_:)), keyEquivalent: "")
+            item.target = target
+            item.representedObject = option.rawValue
+            item.state = target.autoContinueSettings.isEnabled(option) ? .on : .off
+            autoContinueMenu.addItem(item)
+        }
+        autoContinueItem.submenu = autoContinueMenu
+        menu.addItem(autoContinueItem)
         menu.addItem(.separator())
         menu.addItem(
             withTitle: "Quit \(target.version.displayName)",
@@ -157,6 +175,11 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         }
         if let id = menu.identifier?.rawValue, id.hasPrefix("agent:") {
             updateAgentSubmenu(menu, providerID: String(id.dropFirst(6)))
+        }
+        for item in menu.items where item.action == #selector(toggleAutoContinue(_:)) {
+            guard let value = item.representedObject as? String,
+                  let option = AutoContinueOption(rawValue: value) else { continue }
+            item.state = autoContinueSettings.isEnabled(option) ? .on : .off
         }
         for item in menu.items where item.action == #selector(changeTaskOrder(_:)) {
             guard let value = item.representedObject as? String,
@@ -249,6 +272,14 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
               let mode = SessionSortMode(rawValue: value) else { return }
         onSortModeChange(mode)
         if let menu = item.menu { menuWillOpen(menu) }
+    }
+
+    @objc private func toggleAutoContinue(_ item: NSMenuItem) {
+        guard let value = item.representedObject as? String,
+              let option = AutoContinueOption(rawValue: value) else { return }
+        autoContinueSettings.toggle(option)
+        item.state = autoContinueSettings.isEnabled(option) ? .on : .off
+        onAutoContinueChange()
     }
 }
 

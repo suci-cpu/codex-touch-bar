@@ -290,7 +290,7 @@ final class CodexDesktopIPCClient: DesktopThreadSnapshotFetching, Sendable {
     private static func connectToRouter(timeoutSeconds: Int = 15) throws -> Int32 {
         var lastError: Error?
         for socketPath in routerSocketPaths() {
-            do { return try connectToRouter(at: socketPath, timeoutSeconds: timeoutSeconds) }
+            do { return try connectSocket(at: socketPath, timeoutSeconds: timeoutSeconds) }
             catch { lastError = error }
         }
         throw lastError ?? CocoaError(.fileNoSuchFile)
@@ -311,7 +311,7 @@ final class CodexDesktopIPCClient: DesktopThreadSnapshotFetching, Sendable {
         return [primary, legacy]
     }
 
-    private static func connectToRouter(at socketPath: String, timeoutSeconds: Int) throws -> Int32 {
+    static func connectSocket(at socketPath: String, timeoutSeconds: Int) throws -> Int32 {
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw posixError() }
 
@@ -372,7 +372,7 @@ final class CodexDesktopIPCClient: DesktopThreadSnapshotFetching, Sendable {
         ) == 0 else { throw posixError() }
     }
 
-    private static func write(_ data: Data, to descriptor: Int32) throws {
+    static func write(_ data: Data, to descriptor: Int32) throws {
         try data.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
             var offset = 0
@@ -434,10 +434,20 @@ final class CodexDesktopIPCClient: DesktopThreadSnapshotFetching, Sendable {
         }
     }
 
-    private static func readExactly(_ count: Int, from descriptor: Int32) throws -> Data {
+    static func readExactly(
+        _ count: Int, from descriptor: Int32, before deadline: DispatchTime? = nil
+    ) throws -> Data {
         var data = Data(count: count)
         var offset = 0
         while offset < count {
+            if let deadline {
+                let now = DispatchTime.now().uptimeNanoseconds
+                guard now < deadline.uptimeNanoseconds,
+                      waitForReadable(descriptor, timeoutMilliseconds: Int32(clamping:
+                        (deadline.uptimeNanoseconds - now + 999_999) / 1_000_000)) else {
+                    throw CodexAppServerError.timedOut
+                }
+            }
             let bytesRead = data.withUnsafeMutableBytes { bytes in
                 Darwin.read(descriptor, bytes.baseAddress!.advanced(by: offset), count - offset)
             }

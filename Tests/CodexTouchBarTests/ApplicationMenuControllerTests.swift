@@ -71,7 +71,7 @@ final class ApplicationMenuControllerTests: XCTestCase {
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["Codex Touch Bar 0.2.0 (4)", "Show Touch Bar", "Agents", "Task order", "Quit Codex Touch Bar"]
+            ["Codex Touch Bar 0.2.0 (4)", "Show Touch Bar", "Agents", "Task order", "自动继续", "Quit Codex Touch Bar"]
         )
         XCTAssertEqual(menu.items.last?.keyEquivalent, "q")
         XCTAssertTrue(menu.items.allSatisfy { $0.isSeparatorItem || $0.submenu != nil || $0.target === controller })
@@ -80,6 +80,27 @@ final class ApplicationMenuControllerTests: XCTestCase {
         }
         XCTAssertEqual(showCount, 1)
         XCTAssertEqual(quitCount, 1)
+    }
+
+    func testAutoContinueMenuPersistsIndependentOptInSwitches() throws {
+        let suite = "CodexTouchBar.AutoContinueMenu.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let controller = ApplicationMenuController(
+            onShow: {}, autoContinueSettings: AutoContinueSettings(defaults: defaults)
+        )
+        let menu = ApplicationMenuController.makeMenu(target: controller)
+        let submenu = try XCTUnwrap(menu.item(withTitle: "自动继续")?.submenu)
+        XCTAssertEqual(submenu.items.map(\.title), ["自动恢复 Goal", "普通会话自动发送「继续」"])
+        XCTAssertEqual(submenu.items.map(\.state), [.off, .off])
+        for index in [0, 1, 0] {
+            let item = submenu.items[index]
+            XCTAssertTrue(NSApplication.shared.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
+        }
+        XCTAssertEqual(submenu.items.map(\.state), [.off, .on])
+        let restored = AutoContinueSettings(defaults: defaults)
+        XCTAssertFalse(restored.isEnabled(.goal))
+        XCTAssertTrue(restored.isEnabled(.ordinary))
     }
 
     func testUpdateMenuTracksAvailabilityAndDoesNotDispatchWhileBusy() throws {

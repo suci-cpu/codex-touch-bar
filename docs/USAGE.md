@@ -69,6 +69,23 @@ Tap any real session card, including a remote-host card whose model or context i
 
 The compact model/effort text remains display-only. Its [model display policy](integrations/MODEL-DISPLAY-INTERFACE.md) provides editable exact-name, family-suffix, provider-specific, and effort mappings. The shipped rules show `GPT6-astra` and `gpt-6-astra` as `6.0A`; unknown suffixes remain visible after configured prefix removal. A yellow bolt immediately before the model means the task is using fast/priority service. These labels do not change a task's model settings.
 
+## Automatically continue after a transient error
+
+Open **自动继续** in the menu bar to find two independent switches. Both start off.
+
+- **自动恢复 Goal** reactivates the existing Goal and keeps the original objective and budget.
+- **普通会话自动发送「继续」** sends `继续` to the same conversation after the server confirms that it has no Goal.
+
+The app checks that the latest turn failed within five minutes, that the server
+reports a transient connection or service error, and that the owning app-server
+reports no active turn. An attempt is recorded locally before sending. Another
+attempt for that conversation requires a later successful turn.
+
+Automatic continuation requires the local Codex app-server that owns the
+conversation to expose its Unix control socket. Remote cards, unavailable Goal
+state, manually paused Goals, and sessions that require your input remain for
+manual handling.
+
 ## Use CLI display mode without Codex Desktop
 
 The helper starts refreshing at launch. With Codex CLI available, it displays the authoritative account-wide quota from `codex app-server` and reads session, model, and effort from bounded local session logs even when Codex Desktop is absent. If the app-server query is temporarily unavailable, quota fallback records are accepted only for the account-wide `codex` limit; a model-specific bucket cannot replace the 7D value.

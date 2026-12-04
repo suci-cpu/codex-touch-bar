@@ -34,6 +34,7 @@ final class CodexTouchBarApplication {
     ) -> CodexTouchBarApplication {
         let defaults = UserDefaults.standard
         let agentSettings = AgentMenuSettings(defaults: defaults)
+        let autoContinueSettings = AutoContinueSettings(defaults: defaults)
         let agentDirectory = AgentStatusDirectoryProvider()
         let selectedThread = SelectedThreadState(
             initialThreadID: defaults.string(forKey: SelectedThreadTracker.persistedThreadIDKey)
@@ -101,7 +102,8 @@ final class CodexTouchBarApplication {
             wakeMonitor: wakeMonitor,
             logger: { NSLog("%@", $0) },
             presentationFilter: { agentSettings.applying(to: $0) },
-            sortMode: { SessionSortMode(preference: defaults.string(forKey: SessionSortMode.preferenceKey)) }
+            sortMode: { SessionSortMode(preference: defaults.string(forKey: SessionSortMode.preferenceKey)) },
+            autoContinue: AutoContinueCoordinator(settings: autoContinueSettings)
         )
         let approvalCoordinator = (presenter as? TouchBarPresenter).map {
             ConversationApprovalCoordinator(store: approvalStore, presenter: $0)
@@ -119,7 +121,9 @@ final class CodexTouchBarApplication {
                 let external = await agentDirectory.fetchAgentEntries()
                 return [AgentMenuEntry.codex(sessions: coordinator?.agentMenuSessions ?? [])] + external
             },
-            onAgentSettingsChange: { [weak coordinator] in coordinator?.refreshAgentPresentation() }
+            onAgentSettingsChange: { [weak coordinator] in coordinator?.refreshAgentPresentation() },
+            autoContinueSettings: autoContinueSettings,
+            onAutoContinueChange: { [weak coordinator] in coordinator?.autoContinueSettingsChanged() }
         )
         return CodexTouchBarApplication(
             coordinator: coordinator,

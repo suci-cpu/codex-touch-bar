@@ -89,6 +89,7 @@ final class AppCoordinator {
     private let now: @MainActor () -> Date
     private let presentationFilter: @MainActor (TouchBarStatusSnapshot) -> TouchBarStatusSnapshot
     private let sortMode: @MainActor () -> SessionSortMode
+    private let autoContinue: AutoContinueCoordinator?
 
     private var refreshCancellation: (any RefreshCancellation)?
     private var liveRefreshCancellation: (any RefreshCancellation)?
@@ -121,7 +122,8 @@ final class AppCoordinator {
         logger: @escaping @MainActor (String) -> Void = { _ in },
         now: @escaping @MainActor () -> Date = { .now },
         presentationFilter: @escaping @MainActor (TouchBarStatusSnapshot) -> TouchBarStatusSnapshot = { $0 },
-        sortMode: @escaping @MainActor () -> SessionSortMode = { .runningFirst }
+        sortMode: @escaping @MainActor () -> SessionSortMode = { .runningFirst },
+        autoContinue: AutoContinueCoordinator? = nil
     ) {
         self.activityMonitor = activityMonitor
         self.fetcher = statusFetcher
@@ -137,6 +139,7 @@ final class AppCoordinator {
         self.logger = logger
         self.now = now
         self.sortMode = sortMode
+        self.autoContinue = autoContinue
         self.presentationFilter = presentationFilter
         if let binding = presenter as? any ManualRefreshBinding {
             binding.onManualRefresh = { [weak self] in
@@ -215,6 +218,7 @@ final class AppCoordinator {
     func stop() {
         guard hasStarted else { return }
         hasStarted = false
+        autoContinue?.stop()
         activityMonitor.stop()
         selectedThreadMonitor.stop()
         dataChangeMonitor.stop()
@@ -409,6 +413,7 @@ final class AppCoordinator {
             case .success(let liveStatus):
                 self.consecutiveLiveFailures = 0
                 self.publishMerged(liveStatus)
+                if liveStatus.includesSessions { self.autoContinue?.observe(liveStatus.sessions) }
             case .failure(let error):
                 self.consecutiveLiveFailures += 1
                 self.report(error, source: "task")
@@ -503,6 +508,11 @@ final class AppCoordinator {
     }
 
     var agentMenuSessions: [CurrentSessionSnapshot] { lastStatus?.sessions ?? [] }
+
+    func autoContinueSettingsChanged() {
+        guard hasStarted else { return }
+        requestLiveRefresh()
+    }
 
     func refreshAgentPresentation() {
         guard hasStarted else { return }
