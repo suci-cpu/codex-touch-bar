@@ -31,9 +31,9 @@ To build a specific architecture, use `bash scripts/build-app.sh --arch x86_64` 
 ## Diagnostics
 
 ```bash
-'/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar' doctor --json
+'/Applications/Codex Touch Bar.app/Contents/MacOS/CodexTouchBar' doctor --json
 ```
 
 ## Custom Codex locations
 
-If you need to specify a custom Codex executable when running directly, set `REHIREBAR_CODEX_PATH` before launching the executable in the bundle. A login launch uses its own environment. See [Diagnostics](DIAGNOSTICS.md).
+If you need to specify a custom Codex executable when running directly, set `CODEX_TOUCH_BAR_CODEX_PATH` before launching the executable in the bundle. A login launch uses its own environment. See [Diagnostics](DIAGNOSTICS.md).

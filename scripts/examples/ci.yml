@@ -57,12 +57,12 @@ jobs:
               assert installed["SUVerifyUpdateBeforeExtraction"] is True
               assert (app / "Frameworks/Sparkle.framework/Sparkle").is_file()
               version_result = subprocess.run(
-                  [str(app / "MacOS/RehireBar"), "--version"],
+                  [str(app / "MacOS/CodexTouchBar"), "--version"],
                   capture_output=True, text=True, check=True, timeout=10,
               )
               assert version_result.stdout.strip() == f"Codex Touch Bar {version} ({metadata['CFBundleVersion']})"
               result = subprocess.run(
-                  [str(app / "MacOS/RehireBar"), "doctor", "--json"],
+                  [str(app / "MacOS/CodexTouchBar"), "doctor", "--json"],
                   capture_output=True, check=True, timeout=10,
               )
               report = json.loads(result.stdout)

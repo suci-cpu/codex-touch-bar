@@ -3,12 +3,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "RehireBar",
+    name: "CodexTouchBar",
     platforms: [
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "RehireBar", targets: ["RehireBar"]),
+        .executable(name: "CodexTouchBar", targets: ["CodexTouchBar"]),
         .library(name: "AgentStatusCore", targets: ["AgentStatusCore"])
     ],
     dependencies: [
@@ -17,7 +17,7 @@ let package = Package(
     targets: [
         .target(name: "AgentStatusCore"),
         .executableTarget(
-            name: "RehireBar",
+            name: "CodexTouchBar",
             dependencies: ["AgentStatusCore", .product(name: "Sparkle", package: "Sparkle")],
             linkerSettings: [
                 .linkedLibrary("sqlite3"),
@@ -25,8 +25,8 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "RehireBarTests",
-            dependencies: ["RehireBar", "AgentStatusCore"],
+            name: "CodexTouchBarTests",
+            dependencies: ["CodexTouchBar", "AgentStatusCore"],
             linkerSettings: [.linkedLibrary("sqlite3")]
         )
     ]

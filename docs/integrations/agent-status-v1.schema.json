@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/suci-cpu/codex-touch-bar/main/docs/integrations/agent-status-v1.schema.json",
-  "title": "RehireBar Agent Status v1",
+  "title": "CodexTouchBar Agent Status v1",
   "type": "object",
   "required": ["schemaVersion", "providerID", "observedAt", "tasks"],
   "properties": {

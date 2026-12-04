@@ -4,10 +4,10 @@ The `doctor` command emits a versioned
 JSON report that a person or agent can inspect before investigating a missing card.
 
 ```bash
-'/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar' doctor --json
+'/Applications/Codex Touch Bar.app/Contents/MacOS/CodexTouchBar' doctor --json
 ```
 
-For a local build, use `dist/Codex Touch Bar.app/Contents/MacOS/RehireBar`. For a release
+For a local build, use `dist/Codex Touch Bar.app/Contents/MacOS/CodexTouchBar`. For a release
 test, use the executable inside the app path recorded in `release/test/LAST-RUN.txt`.
 Running a bare SwiftPM executable can leave the app's version/build fields absent;
 the packaged bundle supplies those fields.

@@ -9,7 +9,7 @@ Compare the version shown in the menu with [Codex Touch Bar Releases](https://gi
 Run the installed executable with `doctor --json`:
 
 ```bash
-'/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar' doctor --json
+'/Applications/Codex Touch Bar.app/Contents/MacOS/CodexTouchBar' doctor --json
 ```
 
 This reports desktop and CLI versions, physical Touch Bar detection, source
@@ -27,13 +27,13 @@ path recorded by `scripts/test-release.sh`.
 4. Confirm the helper is running:
 
    ```bash
-   pgrep -fl RehireBar
+   pgrep -fl CodexTouchBar
    ```
 
 5. Relaunch only this app if needed:
 
    ```bash
-   pkill -x RehireBar || true
+   pkill -x CodexTouchBar || true
    open '/Applications/Codex Touch Bar.app'
    ```
 
@@ -52,7 +52,7 @@ Possible causes include:
 - the last valid observation is more than 15 minutes old;
 - Codex moved or changed its local protocol.
 
-Tapping the value starts a request immediately, but it cannot force the upstream Codex service to expose a missing window.
+Tapping the value starts a request immediately. Missing quota windows become available when the Codex service provides them.
 
 ## Tapping refresh appears to do nothing
 
@@ -67,7 +67,7 @@ The old value intentionally stays visible during the request. If Codex returns t
 
 ## The app does not start at login
 
-Open **System Settings > General > Login Items**, enable **RehireBar**, then log out and back in. Login items do not inherit shell `PATH`; set `REHIREBAR_CODEX_PATH` if Codex is installed elsewhere.
+Open **System Settings > General > Login Items**, enable **Codex Touch Bar**, then log out and back in. Login items do not inherit shell `PATH`; set `CODEX_TOUCH_BAR_CODEX_PATH` if Codex is installed elsewhere.
 
 ## Tapping a task card does not open Codex Desktop
 
@@ -77,7 +77,7 @@ Confirm Codex Desktop is installed and owns the `codex` URL scheme, then relaunc
 
 Confirm Codex Desktop is frontmost, switch tasks once, and wait about one second. Then relaunch the helper. The helper follows `thread_stream_view_activity_changed` metadata in Codex Desktop's bounded local log tail and does not require Accessibility permission. After leaving Codex, the last confirmed title is intentionally pinned.
 
-If the Codex Desktop log format has changed, the helper keeps the last confirmed thread rather than guessing from background token activity. As a temporary compatibility fallback, you can enable **System Settings > Privacy & Security > Accessibility > RehireBar** and relaunch; this fallback is read-only and never synthesizes input.
+If the Codex Desktop log format has changed, the helper keeps the last confirmed thread rather than guessing from background token activity. As a temporary compatibility fallback, you can enable **System Settings > Privacy & Security > Accessibility > Codex Touch Bar** and relaunch; this fallback is read-only and never synthesizes input.
 
 ## A remote task shows `—`, `IDLE`, `SYNC`, or no context
 
@@ -93,7 +93,7 @@ SSH Remote is regression-tested. Device-paired Remote Control remains conditiona
 
 This can happen when the repository is inside iCloud Drive or another File Provider-backed folder. The provider can attach Finder metadata to an `.app` or `.xctest` bundle while Xcode is signing it.
 
-Clone the repository into a normal local development folder such as `~/Developer/rehirebar` and rebuild there. Repeatedly disabling code signing or Gatekeeper is not a supported workaround. The packaging script already verifies a clean staged copy for the final ZIP.
+Clone the repository into a normal local development folder such as `~/Developer/codex-touch-bar` and rebuild there. Repeatedly disabling code signing or Gatekeeper is not a supported workaround. The packaging script already verifies a clean staged copy for the final ZIP.
 
 ## Collect sanitized logs
 

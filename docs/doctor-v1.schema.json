@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/suci-cpu/codex-touch-bar/main/docs/doctor-v1.schema.json",
-  "title": "RehireBar doctor report v1",
+  "title": "CodexTouchBar doctor report v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "collectedAt", "app", "host", "configuredDesktopBundleIdentifier", "cli", "sources", "navigation", "cache", "taskOrder", "runtimeProbe", "approvalDelivery"],

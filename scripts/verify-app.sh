@@ -14,7 +14,7 @@ if ! command -v codesign >/dev/null 2>&1; then
     exit 1
 fi
 
-STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-verify.XXXXXX")"
+STAGE_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/codex-touch-bar-verify.XXXXXX")"
 trap 'rm -rf "$STAGE_ROOT"' EXIT
 STAGED_APP="$STAGE_ROOT/Codex Touch Bar.app"
 

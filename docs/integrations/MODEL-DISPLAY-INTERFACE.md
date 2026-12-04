@@ -20,7 +20,7 @@ To customize an installed app without rebuilding, copy the default document from
 this source checkout:
 
 ```bash
-mkdir -p "$HOME/Library/Application Support/RehireBar"
+mkdir -p "$HOME/Library/Application Support/Codex Touch Bar"
 cp -n Resources/ModelDisplay.json "$HOME/Library/Application Support/Codex Touch Bar/model-display.json"
 ```
 

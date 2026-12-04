@@ -11,16 +11,16 @@ TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw "$ROOT/Resources/Info.plist")"
 EXPECTED_KEY="$(plutil -extract SUPublicEDKey raw "$ROOT/Resources/Info.plist")"
-ACCOUNT="${REHIREBAR_UPDATE_KEY_ACCOUNT:-io.github.suci-cpu.CodexTouchBar.updates}"
-REPOSITORY="${REHIREBAR_RELEASE_REPOSITORY:-suci-cpu/codex-touch-bar}"
+ACCOUNT="${CODEX_TOUCH_BAR_UPDATE_KEY_ACCOUNT:-io.github.suci-cpu.CodexTouchBar.updates}"
+REPOSITORY="${CODEX_TOUCH_BAR_RELEASE_REPOSITORY:-suci-cpu/codex-touch-bar}"
 [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid release repository" >&2; exit 2; }
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$BUILD" =~ ^[0-9]+$ ]] || {
     echo "Release version/build must be numeric and monotonically increasing." >&2; exit 2;
 }
 SIGNING=(--account "$ACCOUNT")
-if [[ -n "${REHIREBAR_SPARKLE_KEY_FILE:-}" ]]; then
-    SIGNING=(--ed-key-file "$REHIREBAR_SPARKLE_KEY_FILE")
-    PUBLIC_KEY="$(xcrun swift "$ROOT/scripts/update-key-public.swift" "$REHIREBAR_SPARKLE_KEY_FILE")"
+if [[ -n "${CODEX_TOUCH_BAR_SPARKLE_KEY_FILE:-}" ]]; then
+    SIGNING=(--ed-key-file "$CODEX_TOUCH_BAR_SPARKLE_KEY_FILE")
+    PUBLIC_KEY="$(xcrun swift "$ROOT/scripts/update-key-public.swift" "$CODEX_TOUCH_BAR_SPARKLE_KEY_FILE")"
 else
     PUBLIC_KEY="$("$TOOLS/generate_keys" --account "$ACCOUNT" -p)"
 fi
@@ -36,7 +36,7 @@ import plistlib, struct, sys, zipfile
 from pathlib import Path
 source = plistlib.loads(Path(sys.argv[1]).read_bytes())
 for arch, cpu in [('arm64', 0x0100000C), ('x86_64', 0x01000007)]:
-    path = Path(sys.argv[2]) / f"RehireBar-{source['CFBundleShortVersionString']}-macos-{arch}.zip"
+    path = Path(sys.argv[2]) / f"Codex-Touch-Bar-{source['CFBundleShortVersionString']}-macos-{arch}.zip"
     with zipfile.ZipFile(path) as archive:
         item = archive.getinfo('Codex Touch Bar.app/Contents/Info.plist')
         assert item.file_size <= 65536
@@ -46,11 +46,11 @@ for arch, cpu in [('arm64', 0x0100000C), ('x86_64', 0x01000007)]:
         assert actual['SUFeedURL'].endswith('/appcast-' + arch + '.xml')
         for key in ('SURequireSignedFeed', 'SUVerifyUpdateBeforeExtraction'):
             assert actual.get(key) is True, (arch, key)
-        with archive.open('Codex Touch Bar.app/Contents/MacOS/RehireBar') as executable:
+        with archive.open('Codex Touch Bar.app/Contents/MacOS/CodexTouchBar') as executable:
             magic, cputype = struct.unpack('<II', executable.read(8))
         assert magic == 0xfeedfacf and cputype == cpu, arch
 PY
-STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-appcast.XXXXXX")"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/codex-touch-bar-appcast.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 for architecture in arm64 x86_64; do
     NAME="Codex-Touch-Bar-$VERSION-macos-$architecture"

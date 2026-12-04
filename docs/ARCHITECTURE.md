@@ -2,13 +2,13 @@
 
 ## Scope
 
-RehireBar is a local macOS accessory application. It collects a bounded set of status facts, resolves them into provider-neutral task snapshots, and presents those snapshots through a system-modal Touch Bar. It does not host a network service or read conversation bodies.
+Codex Touch Bar is a local macOS accessory application. It collects a bounded set of status facts, resolves them into provider-neutral task snapshots, and presents those snapshots through a system-modal Touch Bar. It does not host a network service or read conversation bodies.
 
 The Swift package has two modules:
 
 - `AgentStatusCore` owns Foundation-only public data contracts and reusable cache persistence.
 - `ModelDisplayConfiguration` and `ModelDisplayFormatter` in that module define the versioned display policy independently of AppKit. The app loads its editable JSON mappings through `ModelDisplayConfigurationLoader`; the presenter contains no model-family table.
-- `RehireBar` owns collection adapters, state resolution, lifecycle, explicit actions, AppKit, and the private Touch Bar compatibility layer.
+- `CodexTouchBar` owns collection adapters, state resolution, lifecycle, explicit actions, AppKit, and the private Touch Bar compatibility layer.
 
 Codex is the first built-in provider, not the application architecture. A custom provider enters through the same status contract and does not add provider-specific state names or layout rules to the presenter.
 
@@ -43,7 +43,7 @@ This rule is especially important for remote tasks: catalog activity can mean ti
 | Area | Representative types | Responsibility |
 | --- | --- | --- |
 | Public contract | `AgentStatusDocument`, `TaskIdentity`, `StatusCacheSnapshot` | Stable, Foundation-only external and cached models. |
-| Composition | `RehireBarApplication` | Constructs concrete adapters and injects them into the coordinator. |
+| Composition | `CodexTouchBarApplication` | Constructs concrete adapters and injects them into the coordinator. |
 | Lifecycle | `AppCoordinator`, `SingleInstanceGuard`, `ApplicationMenuController` | Start once, refresh safely, respect manual collapse, and quit cleanly. |
 | Codex adapter | `CodexSessionCatalogProvider`, `CodexDesktopThreadSnapshotCache`, `SessionLogUsageProvider` | Translate bounded Codex metadata into the common task model. |
 | Open Agent adapter | `AgentStatusDirectoryProvider` | Load independent JSON providers and isolate malformed documents. |

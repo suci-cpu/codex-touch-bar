@@ -2,7 +2,7 @@
 
 [English README](../README.md) · [简体中文 README](../README.zh-CN.md)
 
-## Use RehireBar
+## Use Codex Touch Bar
 
 - [Installation](INSTALLATION.md) — compatibility, source build, signing, installation, and removal.
 - [Usage](USAGE.md) — task states, refresh behavior, navigation, approvals, collapse, and quit.
@@ -24,11 +24,11 @@
 ```text
 .
 ├── .github/                 CI and contribution templates
-├── Resources/               App metadata and original RehireBar icon
+├── Resources/               App metadata and icon resources
 ├── Sources/
 │   ├── AgentStatusCore/     Foundation-only public contracts and cache
-│   └── RehireBar/             Adapters, state resolution, AppKit, lifecycle
-├── Tests/RehireBarTests/      Automated tests
+│   └── CodexTouchBar/        Adapters, state resolution, AppKit, lifecycle
+├── Tests/CodexTouchBarTests/ Automated tests
 ├── docs/                    User and integration documentation
 ├── scripts/                 Build, verification, and developer entrypoints
 ├── Package.swift

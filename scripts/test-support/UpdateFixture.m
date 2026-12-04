@@ -2,7 +2,7 @@
 #import <Sparkle/Sparkle.h>
 
 // An isolated disposable application for exercising the real Sparkle installer.
-// It never reads Agent state or targets an installed RehireBar bundle.
+// It never reads Agent state or targets an installed CodexTouchBar bundle.
 @interface UpdateFixture : NSObject <NSApplicationDelegate, SPUUserDriver>
 @property(nonatomic, strong) SPUUpdater *updater;
 @property(nonatomic, strong) NSMutableArray<NSString *> *events;

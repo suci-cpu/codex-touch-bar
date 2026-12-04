@@ -26,7 +26,7 @@ if [[ $# -gt 0 ]]; then
 fi
 DIST_APP="$DIST_DIR/Codex Touch Bar.app"
 ARCHIVE="$DIST_DIR/Codex-Touch-Bar.zip"
-BUILD_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/rehirebar-build.XXXXXX")"
+BUILD_STAGE="$(mktemp -d "${TMPDIR:-/tmp}/codex-touch-bar-build.XXXXXX")"
 trap 'rm -rf "$BUILD_STAGE"' EXIT
 APP="$BUILD_STAGE/Codex Touch Bar.app"
 CONTENTS="$APP/Contents"
@@ -43,10 +43,10 @@ rm -rf "$APP"
 rm -f "$ARCHIVE"
 mkdir -p "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Frameworks"
 mkdir -p "$DIST_DIR"
-cp "$BIN_DIR/RehireBar" "$CONTENTS/MacOS/RehireBar"
+cp "$BIN_DIR/CodexTouchBar" "$CONTENTS/MacOS/CodexTouchBar"
 # SwiftPM's release binary retains debug-map object paths. Strip those from the
 # packaged copy before signing; the developer build and its symbols stay local.
-xcrun strip -S "$CONTENTS/MacOS/RehireBar"
+xcrun strip -S "$CONTENTS/MacOS/CodexTouchBar"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
 if FEED_URL="$(plutil -extract SUFeedURL raw "$CONTENTS/Info.plist" 2>/dev/null)"; then
     plutil -replace SUFeedURL -string "${FEED_URL%/*}/appcast-$TARGET_ARCH.xml" "$CONTENTS/Info.plist"
@@ -61,13 +61,13 @@ COPYFILE_DISABLE=1 ditto --norsrc "$SPARKLE_FRAMEWORK" "$CONTENTS/Frameworks/Spa
 # still need normal read/traverse permissions when installed by another user.
 chmod 755 "$APP" "$CONTENTS" "$CONTENTS/MacOS" "$CONTENTS/Resources" "$CONTENTS/Frameworks"
 chmod 644 "$CONTENTS/Info.plist" "$CONTENTS/Resources/"*
-chmod 755 "$CONTENTS/MacOS/RehireBar"
+chmod 755 "$CONTENTS/MacOS/CodexTouchBar"
 
 if command -v xattr >/dev/null 2>&1; then
     xattr -cr "$APP"
 fi
 if command -v codesign >/dev/null 2>&1; then
-    if [[ -n "${REHIREBAR_SIGNING_IDENTITY:-}" ]]; then
+    if [[ -n "${CODEX_TOUCH_BAR_SIGNING_IDENTITY:-}" ]]; then
         # Re-sign nested code inside out for the maintainer's distribution identity.
         # Ad-hoc development bundles retain Sparkle's original framework signature.
         SPARKLE_VERSION="$CONTENTS/Frameworks/Sparkle.framework/Versions/B"
@@ -77,10 +77,10 @@ if command -v codesign >/dev/null 2>&1; then
             "$SPARKLE_VERSION/Autoupdate" \
             "$SPARKLE_VERSION/Updater.app" \
             "$CONTENTS/Frameworks/Sparkle.framework"; do
-            codesign --force --sign "$REHIREBAR_SIGNING_IDENTITY" \
+            codesign --force --sign "$CODEX_TOUCH_BAR_SIGNING_IDENTITY" \
                 --preserve-metadata=entitlements "$component"
         done
-        codesign --force --sign "$REHIREBAR_SIGNING_IDENTITY" "$APP"
+        codesign --force --sign "$CODEX_TOUCH_BAR_SIGNING_IDENTITY" "$APP"
     else
         codesign --force --sign - "$APP"
     fi

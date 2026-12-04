@@ -50,7 +50,7 @@ def main():
             server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHTTPHandler, directory=str(feed)))
             threading.Thread(target=server.serve_forever, daemon=True).start()
             address = f"http://127.0.0.1:{server.server_port}"
-            bundle_id = "org.rehirebar.update-fixture." + uuid.uuid4().hex
+            bundle_id = "org.codex-touch-bar.update-fixture." + uuid.uuid4().hex
             outcome = directory / "outcome.json"
             process = None
             try:
@@ -63,7 +63,7 @@ def main():
                     shutil.copy2(binary, contents / "MacOS/UpdateFixture")
                     run(["ditto", "--norsrc", FRAMEWORK, contents / "Frameworks/Sparkle.framework"])
                     metadata = {
-                        "CFBundleName": "RehireBar Update Fixture", "CFBundleIdentifier": bundle_id,
+                        "CFBundleName": "CodexTouchBar Update Fixture", "CFBundleIdentifier": bundle_id,
                         "CFBundleExecutable": "UpdateFixture", "CFBundlePackageType": "APPL",
                         "CFBundleShortVersionString": "0.0." + version, "CFBundleVersion": version,
                         "LSMinimumSystemVersion": "15.0", "LSUIElement": True,

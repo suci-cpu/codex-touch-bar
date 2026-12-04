@@ -12,7 +12,7 @@ Include a minimal reproduction, affected macOS and Codex versions, and the secur
 
 ## Trust boundaries
 
-RehireBar is a local helper. It reads bounded local Codex status/session metadata and communicates with local Codex processes. It is not designed to accept network connections. Task navigation validates the target thread UUID, and approval delivery fails closed unless the local Codex Desktop endpoint confirms the exact thread.
+Codex Touch Bar is a local helper. It reads bounded local Codex status/session metadata and communicates with local Codex processes. It is not designed to accept network connections. Task navigation validates the target thread UUID, and approval delivery fails closed unless the local Codex Desktop endpoint confirms the exact thread.
 
 Custom Agent status files are local inputs: each JSON document is limited to 1 MiB. The reader pins its directory and file descriptors, rejects symlinks and non-regular files, and isolates invalid documents. Provider URLs are opened only after a task tap; install integrations you trust.
 

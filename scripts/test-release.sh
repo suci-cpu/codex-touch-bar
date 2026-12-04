@@ -54,10 +54,10 @@ codesign --verify --deep --strict "$STAGE/Codex Touch Bar.app"
 # trees, Downloads/Applications bundles, and unrelated processes on disk intact.
 APP_ID="$(plutil -extract CFBundleIdentifier raw "$STAGE/Codex Touch Bar.app/Contents/Info.plist")"
 STOPPED_PIDS=()
-for pid in $(pgrep -x RehireBar || true); do
+for pid in $(pgrep -x CodexTouchBar || true); do
     binary="$(ps -p "$pid" -o comm= 2>/dev/null || true)"
-    [[ "$binary" == */Contents/MacOS/RehireBar ]] || continue
-    running_app="${binary%/Contents/MacOS/RehireBar}"
+    [[ "$binary" == */Contents/MacOS/CodexTouchBar ]] || continue
+    running_app="${binary%/Contents/MacOS/CodexTouchBar}"
     identity="$(plutil -extract CFBundleIdentifier raw "$running_app/Contents/Info.plist" 2>/dev/null || true)"
     [[ "$identity" == "$APP_ID" ]] || continue
     if [[ "$(ps -p "$pid" -o comm= 2>/dev/null || true)" == "$binary" ]]; then
@@ -71,7 +71,7 @@ for pid in ${STOPPED_PIDS[@]+"${STOPPED_PIDS[@]}"}; do
         sleep 0.1
     done
     if kill -0 "$pid" 2>/dev/null; then
-        echo "Previous RehireBar process did not exit: $pid" >&2
+        echo "Previous CodexTouchBar process did not exit: $pid" >&2
         exit 1
     fi
 done
@@ -86,8 +86,8 @@ open -n "$RUN_APP" --args --status-output "$STATUS_OUTPUT"
 
 RUN_PID=""
 for _ in {1..100}; do
-    for pid in $(pgrep -x RehireBar || true); do
-        if [[ "$(ps -p "$pid" -o comm= 2>/dev/null || true)" == "$RUN_APP/Contents/MacOS/RehireBar" ]]; then
+    for pid in $(pgrep -x CodexTouchBar || true); do
+        if [[ "$(ps -p "$pid" -o comm= 2>/dev/null || true)" == "$RUN_APP/Contents/MacOS/CodexTouchBar" ]]; then
             RUN_PID="$pid"
             break
         fi
@@ -109,6 +109,6 @@ codesign --verify --deep --strict "$RUN_APP"
     printf 'Version: %s (build %s)\nArchitecture: %s\nPID: %s\n' "$VERSION" "$BUILD" "$ARCH" "$RUN_PID"
     printf 'App: %s\nArchive: %s\nMonitoring snapshot: %s\n' "$RUN_APP" "$ARCHIVE" "$STATUS_OUTPUT"
     printf 'Verified at: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-    shasum -a 256 "$RUN_APP/Contents/MacOS/RehireBar"
+    shasum -a 256 "$RUN_APP/Contents/MacOS/CodexTouchBar"
 } > "$RUN_ROOT/LAST-RUN.txt"
 cat "$RUN_ROOT/LAST-RUN.txt"

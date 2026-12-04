@@ -1,6 +1,6 @@
 # Agent status interface v1
 
-This is the stable, provider-neutral extension point for RehireBar.
+This is the stable, provider-neutral extension point for Codex Touch Bar.
 An Agent publishes a small JSON snapshot; it does not need to link AppKit, call a
 private Touch Bar API, or imitate Codex Desktop.
 

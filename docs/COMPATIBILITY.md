@@ -37,25 +37,17 @@ includes the 2018–2020 Intel Touch Bar MacBook Pro generations; it does not in
 the 2016–2017 models. Supporting their older operating systems requires a separate
 API and hardware validation effort.
 
-The RehireBar observations below describe inherited integration behavior.
-
-| Check | Evidence |
+| Check | Project evidence |
 | --- | --- |
-| Live quota collection after bundled CLI relocation | RehireBar 0.5.9 source with the Unreleased path fix; macOS 27.0, native arm64; desktop 26.924.22138 (11645), CLI 0.158.0-alpha.2.1. The production executable resolver and app-server runner successfully fetched a fresh weekly quota through `codex-cli/bin/codex` while the old local symlink was broken. Physical Touch Bar presentation and installed-app replacement were not tested. |
-| Live task discovery after Desktop catalog migration | RehireBar 0.5.9 build 20 with the Unreleased catalog fix, macOS 27.0.0, MacBookPro17,1, native arm64; desktop 26.1111.21308 (27194), CLI 0.169.0-alpha.11.1. The local test bundle recovered a running remote task absent from the old catalog and published both the local and remote RUN tasks ahead of inactive tasks across multiple refreshes. |
-| Constrained task-area recovery | User confirmed restored task cards with local commit `bffb3f2` (0.5.7 build 18, included in 0.5.8), macOS 27.0.0, MacBookPro17,1, native arm64; desktop 26.915.31029 (9771), CLI 0.155.0-alpha.9. This confirms task display, not navigation or sleep/wake. |
-| Apple silicon task display and independent monitoring | Manually tested with the 0.5.3 release package on a physical Touch Bar. |
-| Automated regressions and release archives | [0.5.3 CI](https://github.com/mumchristmas/RehireBar/actions/runs/34022349228) passed 262 XCTest cases on both Apple silicon and Intel macOS runners and checked their native release archives. |
-| Three RUN tasks plus one WAIT | Regression case for both ordering modes; waiting-first puts WAIT ahead of the three RUN cards. |
-| Expired WAIT / lost source | Regression evidence: state becomes unknown and loses waiting priority. |
-| Codex Touch Bar on Intel | Tested on a 16-inch 2019 MacBook Pro (MacBookPro16,1) with macOS 26.6.2. |
-| Intel executable | Native Intel CI checks the executable and tests; it does not validate physical Touch Bar behavior. |
-| `codex://` registration | A readiness check; actual card navigation requires a user tap and confirmation of the destination task. |
-| Approval answer delivery | Explicit registration and confirmed delivery must be tested together on the target desktop version. |
-| Paired-device Remote Control | Needs a second device covering idle, run, wait, compaction, disconnect, recovery, and controller exit. |
-| Developer ID notarization | Current published release is ad-hoc signed and not notarized. |
+| Intel Touch Bar | Tested on a 16-inch 2019 MacBook Pro (MacBookPro16,1) with macOS 26.6.2. |
+| Apple silicon | Build configuration is available. |
+| Task scrolling and controls | The Intel build was checked on a physical Touch Bar for complete cards, retained scroll position, and brightness and volume adjustment. |
+| `codex://` registration | A readiness check. Verify the destination with an actual card tap. |
+| Approval answer delivery | Requires explicit registration and a matching desktop acknowledgement. |
+| Paired-device Remote Control | Acceptance testing requires a second device. |
+| Signing | Published archives use ad-hoc signing. |
 
-For each new acceptance row, record RehireBar version/build, macOS, hardware model,
+For each new acceptance row, record Codex Touch Bar version/build, macOS, hardware model,
 process architecture/translation, desktop version/build, CLI version, the operation,
 and its observed result. Keep readiness, automated regression, and physical
 acceptance as separate evidence. A successful build does not certify private

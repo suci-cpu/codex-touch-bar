@@ -11,7 +11,7 @@ available facts.
 ## Architectural boundaries
 
 - `Sources/AgentStatusCore/` owns public, Foundation-only data contracts.
-- `Sources/RehireBar/` owns collection, state resolution, AppKit, and lifecycle.
+- `Sources/CodexTouchBar/` owns collection, state resolution, AppKit, and lifecycle.
 - Provider identity is always `(providerID, scopeID, taskID)`. Never key a task by
   title, project, or task ID alone.
 - Monitor tasks independently of foreground focus. The default presentation order

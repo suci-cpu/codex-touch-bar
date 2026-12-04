@@ -4,8 +4,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: RehireBar version and build
-      placeholder: "For example: 0.5.2 (13)"
+      label: Codex Touch Bar version and build
+      placeholder: "For example: 0.2.0 (4)"
     validations:
       required: true
   - type: textarea
@@ -25,6 +25,6 @@ body:
   - type: textarea
     id: diagnostics
     attributes:
-      label: Doctor report (RehireBar 0.5.3+)
-      description: Paste the output of `RehireBar doctor --json`. This differs from private `status.json` or raw session logs; keep those local.
+      label: Codex Touch Bar doctor report
+      description: Paste the output of `CodexTouchBar doctor --json`. This differs from private `status.json` or raw session logs; keep those local.
       render: json

@@ -1,6 +1,6 @@
 # Approval integration
 
-Approval buttons are an explicit integration surface. RehireBar never treats ordinary prose as authority to act.
+Approval buttons are an explicit integration surface. Codex Touch Bar never treats ordinary prose as authority to act.
 
 These buttons do not automatically intercept every Codex permission request.
 The source agent must explicitly register a question using the command below.
@@ -12,7 +12,7 @@ Delivery remains conditional on the installed desktop version; see
 Call the installed executable with a valid Codex thread UUID and a short question:
 
 ```bash
-APP='/Applications/Codex Touch Bar.app/Contents/MacOS/RehireBar'
+APP='/Applications/Codex Touch Bar.app/Contents/MacOS/CodexTouchBar'
 "$APP" approval-request \
   --thread-id '019f56ad-6af2-7163-8771-cf8c5169e9d0' \
   --question 'Approve this design and continue?'

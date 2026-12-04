@@ -91,7 +91,7 @@ See [Application updates](docs/UPDATES.md) before changing feed URLs or signing 
 
 On a logged-in Mac, `python3 scripts/test-updater.py` exercises the real Sparkle
 installer using disposable applications and a fresh test-only signing seed. It
-does not replace RehireBar or access the production signing key. This checks an
+does not replace CodexTouchBar or access the production signing key. This checks an
 upgrade and relaunch, same-version/downgrade handling, and invalid signatures.
 It complements the native package checks; it does not prove that a public feed
 has been uploaded or that privileged installation works on every target machine.
@@ -110,7 +110,7 @@ bash scripts/test-release.sh --build
 
 Without `--build`, it tests the existing archive matching `Resources/Info.plist`.
 Use `--arch x86_64` to select the Intel archive on a Mac capable of running it.
-The workflow verifies the checksums and bundle, stops a running RehireBar app, and
+The workflow verifies the checksums and bundle, stops a running CodexTouchBar app, and
 opens the extracted app in `release/test/<version>-<build>-<architecture>/`.
 It verifies that exact process path and the PID in its live `status.json`, then
 writes `release/test/LAST-RUN.txt`. The JSON preserves the actual collection order

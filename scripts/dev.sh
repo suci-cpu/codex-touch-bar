@@ -2,11 +2,11 @@
 set -euo pipefail
 
 MODE="${1:-release}"
-APP_NAME="RehireBar"
+APP_NAME="CodexTouchBar"
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_BUNDLE="$ROOT_DIR/dist/Codex Touch Bar.app"
-APP_BINARY="$APP_BUNDLE/Contents/MacOS/RehireBar"
+APP_BINARY="$APP_BUNDLE/Contents/MacOS/CodexTouchBar"
 
 if [[ "$MODE" == "release" ]]; then
     exec bash "$ROOT_DIR/scripts/test-release.sh" --build
