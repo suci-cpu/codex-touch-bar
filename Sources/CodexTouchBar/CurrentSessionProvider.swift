@@ -190,22 +190,20 @@ struct SessionSnapshotAccumulator {
         let appliedSettings = settings.max(by: { $0.timestamp < $1.timestamp })
         guard token != nil || runtime != nil || context != nil || appliedSettings != nil else { return nil }
         let modelObservedAt = [context?.timestamp, appliedSettings?.timestamp].compactMap { $0 }.max()
-        let serviceTier: String?
-        if let appliedSettings, appliedSettings.timestamp >= (context?.timestamp ?? .distantPast) {
-            serviceTier = appliedSettings.payload.threadSettings.serviceTier
-        } else {
-            serviceTier = context?.payload.serviceTier
-        }
+        let contextEffort = context?.payload.effort ?? context?.payload.collaborationMode?.settings?.reasoningEffort
+        let applied = appliedSettings?.payload.threadSettings
+        let latestIsSettings = appliedSettings.map { $0.timestamp >= (context?.timestamp ?? .distantPast) } ?? false
+        let model = latestIsSettings ? (applied?.model ?? context?.payload.model) : (context?.payload.model ?? applied?.model)
+        let effort = latestIsSettings ? (applied?.reasoningEffort ?? contextEffort) : (contextEffort ?? applied?.reasoningEffort)
+        let serviceTier = latestIsSettings ? applied?.serviceTier : context?.payload.serviceTier
         return CurrentSessionSnapshot(
             sessionID: candidate.file.path,
             threadID: CurrentSessionProvider.normalizedThreadID(identity)
                 ?? CurrentSessionProvider.threadID(inRolloutFilename: candidate.file),
             usedTokens: token?.payload.info.lastTokenUsage.totalTokens ?? 0,
             contextWindow: token?.payload.info.modelContextWindow ?? 0,
-            model: context?.payload.model ?? appliedSettings?.payload.threadSettings.model,
-            effort: context?.payload.effort
-                ?? context?.payload.collaborationMode?.settings?.reasoningEffort
-                ?? appliedSettings?.payload.threadSettings.reasoningEffort,
+            model: model,
+            effort: effort,
             serviceTier: serviceTier,
             observedAt: token?.timestamp ?? runtime?.observedAt ?? modelObservedAt ?? .distantPast,
             lastActivityAt: [token?.timestamp, runtime?.observedAt].compactMap { $0 }.max(),

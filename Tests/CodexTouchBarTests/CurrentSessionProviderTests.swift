@@ -87,6 +87,21 @@ final class CurrentSessionProviderTests: XCTestCase {
         XCTAssertTrue(snapshot.isFastMode)
     }
 
+    func testNewSettingsOverrideOldTurnModelAndEffort() async throws {
+        let root = try makeRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try write([
+            turnContext(timestamp: "2026-07-12T00:00:00Z", model: "gpt-5.6-sol", effort: "high"),
+            threadSettings(model: "gpt-6.2-sol", effort: "ultra", serviceTier: "priority"),
+        ], to: root.appending(path: "sessions/current.jsonl"))
+        let snapshot = try await CurrentSessionProvider(
+            root: root, now: { sessionTestDate("2026-07-12T00:01:30Z") }
+        ).fetchSession()
+        XCTAssertEqual(snapshot.model, "gpt-6.2-sol")
+        XCTAssertEqual(snapshot.effort, "ultra")
+        XCTAssertTrue(snapshot.isFastMode)
+    }
+
     func testNewSettingsClearFastWithoutAnotherTokenCount() async throws {
         let root = try makeRoot()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -4,6 +4,9 @@
 
 ### Changed
 
+- Share English session states and animated indicators across both bars. Blue and violet card backgrounds distinguish standard and Ultra effort, with a moving highlight in Fast mode. Both bars show the Fast label alongside the model and place elapsed time at the top right.
+- Prefer newer applied model and effort settings over an earlier turn context when reading local sessions.
+
 - Show up to three conversation cards left of the Dock and right-align the context percentage on each card.
 
 - Compact the Dock quota and conversation cards and group the model with its context percentage.

@@ -155,6 +155,24 @@ struct SessionCardViewModel: Equatable {
     let stateText: String
 }
 
+extension SessionCardViewModel {
+    var modelDetailText: String {
+        [modelEffortText, isFastMode ? "Fast" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    var stateColor: NSColor {
+        if isCompactingContext { return .systemOrange }
+        return switch state {
+        case .working: .systemGreen
+        case .syncing: .systemBlue
+        case .waiting: .systemYellow
+        case .error: .systemRed
+        case .idle: NSColor(srgbRed: 0.58, green: 0.58, blue: 0.58, alpha: 1)
+        case .unknown: NSColor(white: 0.48, alpha: 1)
+        }
+    }
+}
+
 struct TouchBarStatusViewModel {
     let primary: RateMetricViewModel
     let secondary: RateMetricViewModel
@@ -1041,11 +1059,11 @@ private final class SessionScrubberItemView: NSScrubberItemView {
 
 @MainActor
 private final class SessionCardView: NSView {
+    private let backdrop = SessionBackdropView()
     private let dot = StatusDotView()
     private let stateLabel = NSTextField(labelWithString: "")
     private let taskLabel = NSTextField(labelWithString: "")
     private let elapsedLabel = NSTextField(labelWithString: "")
-    private let fastModeIcon = NSImageView()
     private let modelLabel = NSTextField(labelWithString: "")
     private let contextLabel = NSTextField(labelWithString: "")
     private let contextProgress = ProgressTrackView()
@@ -1072,18 +1090,6 @@ private final class SessionCardView: NSView {
         elapsedLabel.font = .monospacedDigitSystemFont(ofSize: 8, weight: .medium)
         elapsedLabel.textColor = .secondaryLabelColor
         elapsedLabel.identifier = NSUserInterfaceItemIdentifier("codex.task-elapsed")
-        fastModeIcon.image = NSImage(
-            systemSymbolName: "bolt.fill",
-            accessibilityDescription: "Fast mode"
-        )?.withSymbolConfiguration(.init(pointSize: 7, weight: .semibold))
-        fastModeIcon.contentTintColor = .systemYellow
-        fastModeIcon.imageScaling = .scaleProportionallyDown
-        fastModeIcon.identifier = NSUserInterfaceItemIdentifier("codex.fast-mode-indicator")
-        fastModeIcon.translatesAutoresizingMaskIntoConstraints = false
-        fastModeIcon.widthAnchor.constraint(equalToConstant: 7).isActive = true
-        fastModeIcon.heightAnchor.constraint(equalToConstant: 9).isActive = true
-        fastModeIcon.setContentHuggingPriority(.required, for: .horizontal)
-        fastModeIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
         modelLabel.font = .monospacedSystemFont(ofSize: 8, weight: .semibold)
         modelLabel.textColor = .systemCyan
         modelLabel.lineBreakMode = .byTruncatingMiddle
@@ -1094,11 +1100,12 @@ private final class SessionCardView: NSView {
         contextProgress.fillColor = .systemBlue
         contextProgress.identifier = NSUserInterfaceItemIdentifier("codex.task-context-progress")
 
-        let header = NSStackView(views: [dot, stateLabel, taskLabel])
+        let header = NSStackView(views: [dot, stateLabel, taskLabel, elapsedLabel])
+        header.distribution = .fill
         header.orientation = .horizontal
         header.alignment = .centerY
         header.spacing = 4
-        [elapsedLabel, fastModeIcon, modelLabel, contextProgress, contextLabel]
+        [modelLabel, contextProgress, contextLabel]
             .forEach(details.addArrangedSubview)
         details.orientation = .horizontal
         details.alignment = .centerY
@@ -1112,6 +1119,9 @@ private final class SessionCardView: NSView {
 
         separator.boxType = .separator
         separator.translatesAutoresizingMaskIntoConstraints = false
+        backdrop.frame = bounds
+        backdrop.autoresizingMask = [.width, .height]
+        addSubview(backdrop)
         addSubview(content)
         addSubview(separator)
         NSLayoutConstraint.activate([
@@ -1128,6 +1138,9 @@ private final class SessionCardView: NSView {
             separator.widthAnchor.constraint(equalToConstant: 1),
         ])
         taskLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        taskLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        elapsedLabel.alignment = .right
+        elapsedLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         modelLabel.setContentHuggingPriority(.required, for: .horizontal)
         contextLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -1158,9 +1171,8 @@ private final class SessionCardView: NSView {
         taskLabel.toolTip = model.taskText
         elapsedLabel.stringValue = model.elapsedText ?? ""
         elapsedLabel.isHidden = model.elapsedText == nil
-        modelLabel.stringValue = model.modelEffortText ?? ""
-        modelLabel.isHidden = model.modelEffortText == nil
-        fastModeIcon.isHidden = !model.isFastMode || model.modelEffortText == nil
+        modelLabel.stringValue = model.modelDetailText
+        modelLabel.isHidden = modelLabel.stringValue.isEmpty
         modelLabel.setAccessibilityLabel(
             model.modelEffortText.map { "Model and effort \($0) for \(model.taskText)" }
         )
@@ -1169,10 +1181,9 @@ private final class SessionCardView: NSView {
         contextLabel.isHidden = model.contextPercent == nil
         contextProgress.fraction = model.contextProgress ?? 0
         contextProgress.isHidden = model.contextProgress == nil
-        details.isHidden = model.elapsedText == nil
-            && model.modelEffortText == nil
-            && model.contextPercent == nil
-        let color = Self.color(for: model)
+        details.isHidden = modelLabel.isHidden && model.contextPercent == nil
+        backdrop.apply(model)
+        let color = model.stateColor
         dot.apply(
             state: model.state,
             color: color,
@@ -1195,21 +1206,16 @@ private final class SessionCardView: NSView {
         )
     }
 
-    private static func color(for model: SessionCardViewModel) -> NSColor {
-        if model.isCompactingContext { return .systemOrange }
-        return switch model.state {
-        case .working: .systemGreen
-        case .syncing: .systemBlue
-        case .waiting: .systemYellow
-        case .error: .systemRed
-        case .idle: NSColor(srgbRed: 0.58, green: 0.58, blue: 0.58, alpha: 1)
-        case .unknown: .tertiaryLabelColor
-        }
-    }
+
 }
 
 @MainActor
-private final class StatusDotView: NSView {
+final class StatusDotView: NSView {
+    private var previousState: SessionExecutionState?
+    private var previousCompacting = false
+    private var previousReduceMotion = false
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
     private let dotLayer = CALayer()
 
     override init(frame frameRect: NSRect) {
@@ -1245,16 +1251,25 @@ private final class StatusDotView: NSView {
     ) {
         isHidden = false
         dotLayer.isHidden = false
-        dotLayer.removeAllAnimations()
+        let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         dotLayer.backgroundColor = color.cgColor
         dotLayer.shadowColor = color.cgColor
+        guard previousState != state || previousCompacting != isCompactingContext
+                || previousReduceMotion != reduceMotion else { return }
+        previousState = state
+        previousCompacting = isCompactingContext
+        previousReduceMotion = reduceMotion
+        dotLayer.removeAllAnimations()
         dotLayer.shadowOffset = .zero
         dotLayer.shadowRadius = 0
         dotLayer.shadowOpacity = 0
         dotLayer.opacity = 1
         dotLayer.cornerRadius = isCompactingContext ? 1 : 3.5
 
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
+        guard !reduceMotion else { return }
         if isCompactingContext {
             let scale = CABasicAnimation(keyPath: "transform.scale")
             scale.fromValue = 0.68

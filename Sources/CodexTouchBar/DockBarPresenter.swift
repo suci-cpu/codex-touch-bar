@@ -89,7 +89,7 @@ final class DockBarPresenter {
 private struct DockBarItem {
     let id: String
     let title: String
-    let stateLabel: String
+    let card: SessionCardViewModel?
     let trailing: String
     let modelText: String
     let contextText: String
@@ -101,26 +101,13 @@ private struct DockBarItem {
     init(session: CurrentSessionSnapshot, card: SessionCardViewModel) {
         id = card.id
         title = card.taskText
-        if card.isCompactingContext { stateLabel = "压缩" }
-        else {
-            stateLabel = switch card.state {
-            case .working: "运行"
-            case .waiting: "等待"
-            case .error: "错误"
-            case .idle: "空闲"
-            case .syncing: "同步"
-            case .unknown: "—"
-            }
-        }
+        self.card = card
         trailing = card.elapsedText ?? ""
-        var fields: [String] = []
-        if let model = card.modelEffortText { fields.append(model) }
-        if card.isFastMode { fields.append("Fast") }
-        modelText = fields.joined(separator: " · ")
+        modelText = card.modelDetailText
         contextText = card.contextPercent.map { "\($0)%" } ?? ""
         url = card.openURL
         quotaLines = []
-        accent = card.isCompactingContext ? .systemOrange : statusColor(card.state)
+        accent = card.stateColor
         var lines = [title, [card.stateText, trailing].filter { !$0.isEmpty }.joined(separator: " · "), modelText]
         if !contextText.isEmpty { lines.append("上下文 " + contextText) }
         if let project = session.projectName { lines.append(project) }
@@ -128,7 +115,7 @@ private struct DockBarItem {
     }
 
     private init(lines: [(String, String, String)], stale: Bool) {
-        id = "quota"; title = ""; stateLabel = ""; trailing = ""; modelText = ""; contextText = ""; url = nil
+        id = "quota"; title = ""; card = nil; trailing = ""; modelText = ""; contextText = ""; url = nil
         quotaLines = lines
         accent = stale ? .systemOrange : .systemTeal
         help = stale ? "上次读取的用量 · 点击刷新" : "剩余额度与重置时间 · 点击刷新"
@@ -146,16 +133,6 @@ private struct DockBarItem {
             row("5H", usage.flatMap { $0.primaryAvailable ? $0.primary : nil }),
             row("7D", usage.flatMap { $0.secondaryAvailable ? $0.secondary : nil })
         ], stale: usage?.isStale == true)
-    }
-}
-
-private func statusColor(_ state: SessionExecutionState) -> NSColor {
-    switch state {
-    case .working: .systemGreen
-    case .waiting: .systemYellow
-    case .syncing: .systemBlue
-    case .error: .systemRed
-    case .idle, .unknown: .lightGray
     }
 }
 
@@ -214,11 +191,46 @@ private final class DockBarPanel: NSPanel {
 
 @MainActor
 private final class DockBarButton: NSButton {
+    private let backdrop = SessionBackdropView()
+    private let foreground = DockBarForeground()
+    private let dot = StatusDotView()
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        isBordered = false
+        for view in [backdrop, foreground] {
+            view.frame = bounds
+            view.autoresizingMask = [.width, .height]
+            addSubview(view)
+        }
+        dot.translatesAutoresizingMaskIntoConstraints = true
+        foreground.addSubview(dot)
+    }
+
+    required init?(coder: NSCoder) { nil }
+    override func layout() {
+        super.layout()
+        dot.frame = CGRect(x: 7, y: foreground.bounds.height * 0.25 - 3.5, width: 7, height: 7)
+    }
+    override func draw(_ dirtyRect: NSRect) {}
+    override func highlight(_ flag: Bool) {
+        super.highlight(flag)
+        foreground.highlighted = flag
+        foreground.needsDisplay = true
+    }
+
     var item: DockBarItem? {
         didSet {
             toolTip = item?.help
             setAccessibilityLabel(item?.help)
-            needsDisplay = true
+            backdrop.isHidden = item?.card == nil
+            dot.isHidden = item?.card == nil
+            if let card = item?.card {
+                backdrop.apply(card)
+                dot.apply(state: card.state, color: card.stateColor, isCompactingContext: card.isCompactingContext)
+            }
+            foreground.item = item
+            foreground.needsDisplay = true
         }
     }
     var onScroll: ((CGFloat) -> Void)?
@@ -236,17 +248,28 @@ private final class DockBarButton: NSButton {
         onScroll?(-delta * (event.hasPreciseScrollingDeltas ? 1 : 24))
     }
 
+}
+
+@MainActor
+private final class DockBarForeground: NSView {
+    var item: DockBarItem?
+    var highlighted = false
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let item else { return }
         let background = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
-        NSColor(calibratedWhite: isHighlighted ? 0.22 : 0.085, alpha: 0.91).setFill()
-        background.fill()
+        if item.card == nil || highlighted {
+            (highlighted ? NSColor.white.withAlphaComponent(0.12)
+                         : NSColor(calibratedWhite: 0.085, alpha: 0.91)).setFill()
+            background.fill()
+        }
         NSColor.white.withAlphaComponent(0.22).setStroke()
         background.stroke()
         let h = bounds.height / 2
-        // NSButton is flipped: row zero is at the top.
-        let firstY = isFlipped ? 0 : h
-        let secondY = isFlipped ? h : 0
+        let firstY: CGFloat = 0
+        let secondY = h
         func text(_ value: String, _ x: CGFloat, _ row: CGFloat, _ width: CGFloat, _ font: NSFont,
                   _ color: NSColor, right: Bool = false) {
             guard width > 0, !value.isEmpty else { return }
@@ -271,12 +294,13 @@ private final class DockBarButton: NSButton {
             }
             return
         }
-        let cy = firstY + h / 2
-        item.accent.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 8, y: cy - 3, width: 6, height: 6)).fill()
+        guard let card = item.card else { return }
         let elapsed = item.trailing.isEmpty ? 0 : ceil((item.trailing as NSString).size(withAttributes: [.font: digits]).width) + 5
-        text(item.stateLabel, 17, firstY, 22, small, item.accent)
-        text(item.title, 40, firstY, w - 47 - elapsed, name, .white)
+        let stateFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .semibold)
+        let stateWidth = ceil((card.stateText as NSString).size(withAttributes: [.font: stateFont]).width)
+        let titleX = 17 + stateWidth + 4
+        text(card.stateText, 17, firstY, stateWidth, stateFont, item.accent)
+        text(item.title, titleX, firstY, w - titleX - 7 - elapsed, name, .white)
         text(item.trailing, w - 7 - elapsed, firstY, elapsed, digits, muted, right: true)
         let percentWidth = ceil((item.contextText as NSString).size(withAttributes: [.font: digits]).width)
         let percentX = w - 7 - percentWidth

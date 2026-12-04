@@ -1213,7 +1213,7 @@ final class TouchBarPresenterTests: XCTestCase {
         }
     }
 
-    func testFastModePlacesACompactLightningIconImmediatelyBeforeModel() throws {
+    func testFastModeSharesTheDockTextAndElapsedTimeIsInTheTitleRow() throws {
         let fast = CurrentSessionSnapshot(
             sessionID: "fast-session",
             threadID: "fast-thread",
@@ -1239,19 +1239,15 @@ final class TouchBarPresenterTests: XCTestCase {
         let dataSource = try XCTUnwrap(scrubber.dataSource)
         let itemView = dataSource.scrubber(scrubber, viewForItemAt: 0)
         itemView.layoutSubtreeIfNeeded()
-        let fastIcon = try XCTUnwrap(
-            descendants(of: itemView).first {
-                $0.identifier?.rawValue == "codex.fast-mode-indicator"
-            } as? NSImageView
-        )
         let labels = descendants(of: itemView).compactMap { $0 as? NSTextField }
         let card = try XCTUnwrap(
             descendants(of: itemView).first { $0.accessibilityRole() == .button }
         )
 
-        XCTAssertFalse(fastIcon.isHidden)
-        XCTAssertNotNil(fastIcon.image)
-        XCTAssertTrue(labels.contains { $0.stringValue == "5.8S·XH" })
+        XCTAssertTrue(labels.contains { $0.stringValue == "5.8S·XH · Fast" })
+        let title = try XCTUnwrap(labels.first { $0.identifier?.rawValue == "codex.task-name" })
+        let header = try XCTUnwrap(title.superview as? NSStackView)
+        XCTAssertEqual(header.arrangedSubviews.last?.identifier?.rawValue, "codex.task-elapsed")
         XCTAssertTrue(card.accessibilityLabel()?.contains("fast mode") == true)
     }
 

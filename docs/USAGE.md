@@ -37,6 +37,8 @@ The session width is recalculated from the physical Touch Bar width, the two sys
 
 Task states are deliberately distinct: green `RUN` means fresh runtime evidence confirms productive execution, yellow `WAIT` needs your input, red `ERR` is a task failure, gray `IDLE` is explicitly finished or inactive, orange `COMPACT` is an in-progress context compaction, and blue `SYNC` means Codex Desktop cannot yet confirm fresh state for the card's remote host. `—` means there is not enough current evidence to claim any of those states. Every visible task on a recovering host shows `SYNC`, including tasks last seen as `IDLE`, until Desktop reports that reconnect recovery is complete. Catalog activity alone never produces `RUN` or `IDLE`.
 
+Both bars use the same English state labels. Working, waiting, synchronizing, and compacting indicators animate; idle and error dots stay still. The session background is blue for standard effort and blue-violet for Ultra. Fast mode moves a highlight across either palette. Cards without model or effort evidence use a neutral background unless Fast is known. Reduce Motion keeps the palettes and uses static indicators.
+
 ## Refresh immediately
 
 Tap `5H` or `7D`. The app requests a fresh local read immediately and keeps the previous value visible while it waits. Tapping the persistent status-strip icon also refreshes and re-presents the bar.
@@ -72,7 +74,7 @@ The helper first reads focused-primary-window activity metadata from a bounded t
 
 Tap any real session card, including a remote-host card whose model or context is unavailable. The helper opens that exact thread in Codex Desktop through its registered `codex://threads/<thread-id>` route. Codex Desktop resolves the thread's local or remote host from its own task catalog.
 
-The compact model/effort text remains display-only. Its [model display policy](integrations/MODEL-DISPLAY-INTERFACE.md) provides editable exact-name, family-suffix, provider-specific, and effort mappings. The shipped rules show `GPT6-astra` and `gpt-6-astra` as `6.0A`; unknown suffixes remain visible after configured prefix removal. A yellow bolt immediately before the model means the task is using fast/priority service. These labels do not change a task's model settings.
+The compact model/effort text remains display-only. Its [model display policy](integrations/MODEL-DISPLAY-INTERFACE.md) provides editable exact-name, family-suffix, provider-specific, and effort mappings. The shipped rules show `GPT6-astra` and `gpt-6-astra` as `6.0A`; unknown suffixes remain visible after configured prefix removal. Both bars show `Fast` alongside the model for fast/priority service and place elapsed time at the top right. These labels do not change a task's model settings.
 
 ## Automatically continue after a transient error
 
