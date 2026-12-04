@@ -31,4 +31,4 @@ open 'dist/Codex Touch Bar.app'
 
 ## 许可与署名
 
-[MIT](LICENSE)。这是由 [suci-cpu](https://github.com/suci-cpu) 维护的独立社区项目，基于 [RehireBar](https://github.com/mumchristmas/RehireBar)。RehireBar 源自 Wongsakorn Uphonram 的 [Codex Status Touch Bar](https://github.com/binlabongbom/codex-status-touch-bar)。原作者和第三方组件的完整署名见 [NOTICE.md](NOTICE.md)。
+[MIT](LICENSE)。这是由 [suci-cpu](https://github.com/suci-cpu) 维护的独立社区项目。源码来源和第三方组件的完整署名见 [NOTICE.md](NOTICE.md)。

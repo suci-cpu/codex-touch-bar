@@ -1,4 +1,4 @@
-# RehireBar: AI contributor guide
+# Codex Touch Bar contributor guide
 
 Read `docs/integrations/AGENT-STATUS-INTERFACE.md` before adding an Agent source.
 Read `docs/integrations/MODEL-DISPLAY-INTERFACE.md` before changing model labels;

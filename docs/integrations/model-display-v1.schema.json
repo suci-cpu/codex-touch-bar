@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/mumchristmas/RehireBar/main/docs/integrations/model-display-v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/suci-cpu/codex-touch-bar/main/docs/integrations/model-display-v1.schema.json",
   "title": "RehireBar Model Display Configuration v1",
   "type": "object",
   "required": ["schemaVersion", "rules", "modelAliases", "modelSuffixAliases", "providerModelAliases", "effortAliases"],

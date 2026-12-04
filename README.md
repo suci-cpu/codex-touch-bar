@@ -31,4 +31,4 @@ See [Installation](docs/INSTALLATION.md) for checksum verification, first launch
 
 ## License and attribution
 
-[MIT](LICENSE). This community project is maintained by [suci-cpu](https://github.com/suci-cpu) and builds on [RehireBar](https://github.com/mumchristmas/RehireBar), which was derived from [Codex Status Touch Bar](https://github.com/binlabongbom/codex-status-touch-bar) by Wongsakorn Uphonram. See [NOTICE.md](NOTICE.md) for the full attribution and bundled components.
+[MIT](LICENSE). This independent community project is maintained by [suci-cpu](https://github.com/suci-cpu). See [NOTICE.md](NOTICE.md) for source attribution and bundled components.

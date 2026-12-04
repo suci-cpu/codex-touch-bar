@@ -2,7 +2,7 @@
 
 Download updates for Codex Touch Bar from [GitHub Releases](https://github.com/suci-cpu/codex-touch-bar/releases). Quit the running application before replacing the bundle in Applications. Verify the checksum as described in [Installation](INSTALLATION.md).
 
-The public release has no automatic update feed. The embedded Sparkle framework is retained for a future signed feed. An upstream RehireBar update is separate from the Codex Touch Bar release process.
+The public release uses manual downloads. The embedded Sparkle framework is retained for a future signed feed belonging to this project.
 
 The public bundle identifier is `io.github.suci-cpu.CodexTouchBar`. Its preferences and application support are scoped to this identity.
 

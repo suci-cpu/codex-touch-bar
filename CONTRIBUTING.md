@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for improving RehireBar.
+Thank you for improving Codex Touch Bar.
 
 ## Before opening an issue
 

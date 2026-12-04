@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/mumchristmas/RehireBar/blob/main/docs/doctor-v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/suci-cpu/codex-touch-bar/main/docs/doctor-v1.schema.json",
   "title": "RehireBar doctor report v1",
   "type": "object",
   "additionalProperties": false,

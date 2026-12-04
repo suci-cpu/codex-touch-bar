@@ -4,10 +4,9 @@ Codex Touch Bar opens across the entire Touch Bar at launch. Codex quota and tas
 
 ## Open the status bar and adjust system controls
 
-Open the menu-bar icon to see the installed version and build. **Check for Updates…**
-opens the native update workflow; you decide whether to install and restart.
-Background update checks and automatic installation are off by default. See
-[Application updates](UPDATES.md).
+Open the menu-bar icon to see the installed version and build. Download new versions
+from [Codex Touch Bar Releases](https://github.com/suci-cpu/codex-touch-bar/releases).
+See [Updates and release packaging](UPDATES.md).
 
 Tap the sun or speaker button to show its slider next to the two buttons. Tap the same button again to close the slider. Brightness controls the built-in display, and volume controls the current audio output. Fixed-volume outputs disable the volume slider.
 
@@ -24,7 +23,7 @@ Quota windows are identified by duration, not response order. If the account pla
 If Codex exposes a 5H window but you prefer to reserve that width for 7D and task cards, set the local display preference and restart the helper:
 
 ```bash
-defaults write com.damgood.RehireBar hideFiveHourQuota -bool true
+defaults write io.github.suci-cpu.CodexTouchBar hideFiveHourQuota -bool true
 ```
 
 Set it to `false` to restore the 5H module. This changes only presentation; collection and caching remain intact.
