@@ -91,7 +91,8 @@ private struct DockBarItem {
     let title: String
     let stateLabel: String
     let trailing: String
-    let detail: String
+    let modelText: String
+    let contextText: String
     let accent: NSColor
     let url: URL?
     let quotaLines: [(String, String, String)]
@@ -115,18 +116,19 @@ private struct DockBarItem {
         var fields: [String] = []
         if let model = card.modelEffortText { fields.append(model) }
         if card.isFastMode { fields.append("Fast") }
-        if let percent = card.contextPercent { fields.append("\(percent)%") }
-        detail = fields.joined(separator: " · ")
+        modelText = fields.joined(separator: " · ")
+        contextText = card.contextPercent.map { "\($0)%" } ?? ""
         url = card.openURL
         quotaLines = []
         accent = card.isCompactingContext ? .systemOrange : statusColor(card.state)
-        var lines = [title, [card.stateText, trailing].filter { !$0.isEmpty }.joined(separator: " · "), detail]
+        var lines = [title, [card.stateText, trailing].filter { !$0.isEmpty }.joined(separator: " · "), modelText]
+        if !contextText.isEmpty { lines.append("上下文 " + contextText) }
         if let project = session.projectName { lines.append(project) }
         help = lines.joined(separator: "\n")
     }
 
     private init(lines: [(String, String, String)], stale: Bool) {
-        id = "quota"; title = ""; stateLabel = ""; trailing = ""; detail = ""; url = nil
+        id = "quota"; title = ""; stateLabel = ""; trailing = ""; modelText = ""; contextText = ""; url = nil
         quotaLines = lines
         accent = stale ? .systemOrange : .systemTeal
         help = stale ? "上次读取的用量 · 点击刷新" : "剩余额度与重置时间 · 点击刷新"
@@ -276,6 +278,10 @@ private final class DockBarButton: NSButton {
         text(item.stateLabel, 17, firstY, 22, small, item.accent)
         text(item.title, 40, firstY, w - 47 - elapsed, name, .white)
         text(item.trailing, w - 7 - elapsed, firstY, elapsed, digits, muted, right: true)
-        text(item.detail, 8, secondY, w - 15, small, muted)
+        let percentWidth = ceil((item.contextText as NSString).size(withAttributes: [.font: digits]).width)
+        let percentX = w - 7 - percentWidth
+        let modelEnd = percentWidth > 0 ? percentX - 4 : w - 7
+        text(item.modelText, 8, secondY, modelEnd - 8, small, muted)
+        text(item.contextText, percentX, secondY, percentWidth, digits, muted, right: true)
     }
 }

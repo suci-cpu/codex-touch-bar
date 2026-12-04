@@ -35,7 +35,7 @@ struct DockBarLayout: Equatable {
             return min(compact, capacity)
         }
         return Self(dock: dock, quota: quota, left: left, right: right,
-                    leftCount: visibleSlots(left.width, previousCount: previous?.leftCount),
+                    leftCount: min(3, visibleSlots(left.width, previousCount: previous?.leftCount)),
                     rightCount: visibleSlots(right.width, previousCount: previous?.rightCount))
     }
 }

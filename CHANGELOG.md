@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Show up to three conversation cards left of the Dock and right-align the context percentage on each card.
+
 - Compact the Dock quota and conversation cards and group the model with its context percentage.
 
 - Retry successive confirmed transient turn failures with a capped exponential delay and persistent per-turn deduplication.
