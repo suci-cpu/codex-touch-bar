@@ -78,8 +78,17 @@ Open **自动继续** in the menu bar to find two independent switches. Both sta
 
 The app checks that the latest turn failed within five minutes, that the server
 reports a transient connection or service error, and that the owning app-server
-reports no active turn. An attempt is recorded locally before sending. Another
-attempt for that conversation requires a later successful turn.
+reports no active turn. The first eligible failure is retried on the next check.
+If a new turn also ends in a confirmed transient failure, the minimum wait after
+that failure increases to 15, 30, 60, then 120 seconds. Further consecutive
+failures keep the two-minute wait with no attempt limit. A successful intervening
+turn resets the delay. Polling can add time to these minimums.
+
+Each dispatch is recorded against the host, conversation, and failed turn before
+sending, including across app restarts. An ambiguous acknowledgement requires
+a new failed turn before another dispatch. Turning off the corresponding switch
+stops future dispatches. Interruptions, policy blocks, quota limits, and unknown
+errors do not qualify.
 
 For local and managed SSH conversations, the app checks the threads loaded
 by each host’s running Codex app-server. For SSH it uses the catalog’s SSH

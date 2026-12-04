@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Retry successive confirmed transient turn failures with a capped exponential delay and persistent per-turn deduplication.
+
 - Check the owning app-server for local and managed SSH conversations when automatic continuation is enabled.
 
 ### Added

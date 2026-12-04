@@ -46,6 +46,10 @@ final class AutoContinueTests: XCTestCase {
             try turn(error: #""usageLimitExceeded""#),
             try turn(error: #"{"responseStreamDisconnected":{"httpStatusCode":403}}"#),
             try turn(error: #""misalignmentPolicyViolation""#),
+            try turn(error: #""cyberPolicy""#),
+            try turn(error: #""bioPolicy""#),
+            try turn(error: #"{"responseTooManyFailedAttempts":{"httpStatusCode":null}}"#),
+            try turn(error: #"{"httpConnectionFailed":{"httpStatusCode":501}}"#),
             try turn(status: "interrupted"),
             try turn(completedAt: 1_600),
         ]
@@ -134,13 +138,77 @@ final class AutoContinueTests: XCTestCase {
         XCTAssertNil(AutoContinueHost(session: card(host: "remote-ssh-codex-managed:-bad", kind: .ssh)))
     }
 
+    func testConsecutiveTransientFailuresBackOffAcrossRestartForBothOptions() async throws {
+        for option in AutoContinueOption.allCases {
+            let suite = "CodexTouchBar.Backoff.\(UUID())"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let settings = AutoContinueSettings(defaults: defaults)
+            settings.toggle(option)
+            let goal = option == .goal
+                ? AutoContinueGoal(threadId: threadID, status: "active", createdAt: 1_000, updatedAt: 1_980)
+                : nil
+            let connection = RecoverySpy(turns: [], goal: goal)
+            var time = 2_000
+            var history: [AutoContinueTurn] = []
+            for (index, delay) in [0, 15, 30, 60, 120, 120, 120].enumerated() {
+                let failed = try turn(id: UUID().uuidString, completedAt: time)
+                history.insert(failed, at: 0)
+                await connection.setTurns(history)
+                if delay > 0 {
+                    let early = Date(timeIntervalSince1970: Double(time + delay - 1))
+                    let watcher = AutoContinueCoordinator(settings: settings, now: { early })
+                    try await watcher.recover(threadID: threadID, host: .ssh("test-host"), using: connection)
+                    let count = await connection.writes.count
+                    XCTAssertEqual(count, index)
+                }
+                time += delay
+                let due = Date(timeIntervalSince1970: Double(time))
+                let restarted = AutoContinueCoordinator(settings: AutoContinueSettings(defaults: defaults), now: { due })
+                try await restarted.recover(threadID: threadID, host: .ssh("test-host"), using: connection)
+                try await restarted.recover(threadID: threadID, host: .ssh("test-host"), using: connection)
+                let writes = await connection.writes
+                XCTAssertEqual(writes, Array(repeating: option, count: index + 1))
+                time += 1
+            }
+
+            history.insert(try turn(id: UUID().uuidString, status: "completed", completedAt: time), at: 0)
+            history.insert(try turn(id: UUID().uuidString, completedAt: time), at: 0)
+            await connection.setTurns(history)
+            let current = Date(timeIntervalSince1970: Double(time))
+            let watcher = AutoContinueCoordinator(settings: settings, now: { current })
+            settings.toggle(option)
+            try await watcher.recover(threadID: threadID, host: .ssh("test-host"), using: connection)
+            let disabledCount = await connection.writes.count
+            XCTAssertEqual(disabledCount, 7)
+            settings.toggle(option)
+            try await watcher.recover(threadID: threadID, host: .ssh("test-host"), using: connection)
+            let resetCount = await connection.writes.count
+            XCTAssertEqual(resetCount, 8)
+        }
+    }
+
+    func testLegacyRecordDoesNotReplayAnAlreadyHandledFailure() throws {
+        let suite = "CodexTouchBar.LegacyRecovery.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set([threadID: now], forKey: "autoContinueAttempts")
+        let settings = AutoContinueSettings(defaults: defaults)
+        let old = try turn(completedAt: 1_999)
+        XCTAssertEqual(settings.claim(key: threadID, failed: old, history: [old], now: now), false)
+        let next = try turn(id: UUID().uuidString, completedAt: 2_001)
+        XCTAssertEqual(settings.claim(key: threadID, failed: next, history: [next, old],
+                                      now: now.addingTimeInterval(2)), true)
+    }
+
     private func turn(
+        id: String? = nil,
         status: String = "failed",
         completedAt: Int = 1_990,
         error: String = #"{"responseStreamDisconnected":{"httpStatusCode":null}}"#
     ) throws -> AutoContinueTurn {
         try JSONDecoder().decode(AutoContinueTurn.self, from: Data("""
-            {"id":"\(turnID)","status":"\(status)","completedAt":\(completedAt),
+            {"id":"\(id ?? turnID)","status":"\(status)","completedAt":\(completedAt),
             "error":{"codexErrorInfo":\(error),"misalignment":null}}
             """.utf8))
     }
@@ -148,7 +216,7 @@ final class AutoContinueTests: XCTestCase {
 
 private actor RecoverySpy: AutoContinueConnection {
     private let loaded: Set<String>
-    private let turns: [AutoContinueTurn]
+    private var turns: [AutoContinueTurn]
     private var goal: AutoContinueGoal?
     private var goalAvailable = true
     private var idle = true
@@ -163,6 +231,7 @@ private actor RecoverySpy: AutoContinueConnection {
     }
 
     func loadedThreads() -> Set<String> { loaded }
+    func setTurns(_ turns: [AutoContinueTurn]) { self.turns = turns }
     func setGoal(_ goal: AutoContinueGoal?) { self.goal = goal }
     func setIdle(_ idle: Bool) { self.idle = idle }
     func setGoalUnavailable() { goalAvailable = false }

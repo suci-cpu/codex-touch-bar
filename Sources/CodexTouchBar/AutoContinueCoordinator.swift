@@ -52,14 +52,47 @@ final class AutoContinueSettings {
         defaults.set(!isEnabled(option), forKey: option.rawValue)
     }
 
-    func claim(key: String, after lastSuccessfulTurn: Date?, now: Date) -> Bool {
-        var attempts = defaults.dictionary(forKey: Self.attemptsKey) as? [String: Date] ?? [:]
-        if let attempt = attempts[key], (lastSuccessfulTurn ?? .distantPast) <= attempt {
-            return false
+    private struct Attempt: Codable {
+        let turnID: String
+        let sentAt: Date
+        let failureDate: Date
+        let nextDelay: TimeInterval
+    }
+
+    func claim(key: String, failed: AutoContinueTurn, history: [AutoContinueTurn], now: Date) -> Bool {
+        guard failed.isRecoverable(at: now), let failureDate = failed.completedDate else { return false }
+        var attempts = defaults.dictionary(forKey: Self.attemptsKey) ?? [:]
+        var nextDelay: TimeInterval = 15
+        if let stored = attempts[key] {
+            if let legacyDate = stored as? Date {
+                // Version 0.3.1 stored only the time of dispatch.
+                guard failureDate > legacyDate else { return false }
+            } else {
+                guard let data = stored as? Data,
+                      let previous = try? PropertyListDecoder().decode(Attempt.self, from: data),
+                      failed.id != previous.turnID, failureDate >= previous.failureDate else { return false }
+
+                // History is newest first. Prefer turn order over second-resolution
+                // timestamps when a successful turn and a dispatch share a second.
+                let endedChain: Bool
+                if let index = history.firstIndex(where: { $0.id == previous.turnID }) {
+                    endedChain = history[..<index].contains { $0.status == "completed" }
+                } else {
+                    endedChain = history.contains {
+                        $0.status == "completed" && ($0.completedDate ?? .distantPast) > previous.sentAt
+                    }
+                }
+                if !endedChain {
+                    guard now.timeIntervalSince(failureDate) >= previous.nextDelay else { return false }
+                    nextDelay = min(120, previous.nextDelay * 2)
+                }
+            }
         }
-        // Record the attempt before any write. A disconnect can hide a successful
-        // delivery, and a second failure must not create a retry loop.
-        attempts[key] = now
+        // A lost acknowledgement can hide a successful dispatch. Only a new
+        // failed turn can trigger the next recovery, including after relaunch.
+        let attempt = Attempt(turnID: failed.id, sentAt: now, failureDate: failureDate, nextDelay: nextDelay)
+        guard let encoded = try? PropertyListEncoder().encode(attempt) else { return false }
+        attempts[key] = encoded
         defaults.set(attempts, forKey: Self.attemptsKey)
         return true
     }
@@ -93,7 +126,11 @@ struct AutoContinueTurn: Decodable {
             if let transport, transport.count == 1, let (code, detail) = transport.first,
                ["httpConnectionFailed", "responseStreamConnectionFailed",
                 "responseStreamDisconnected", "responseTooManyFailedAttempts"].contains(code) {
-                recoverable = detail.httpStatusCode.map { $0 == 408 || (500...599).contains($0) } ?? true
+                if let status = detail.httpStatusCode {
+                    recoverable = [408, 500, 502, 503, 504].contains(status)
+                } else {
+                    recoverable = code != "responseTooManyFailedAttempts"
+                }
             } else {
                 recoverable = false
             }
@@ -218,8 +255,7 @@ final class AutoContinueCoordinator {
               try await connection.goal(threadID: threadID) == goal,
               try await connection.isIdle(threadID: threadID),
               settings.isEnabled(option), !Task.isCancelled else { return }
-        let lastSuccess = turns.first { $0.status == "completed" }?.completedDate
-        guard settings.claim(key: host.attemptKey(threadID: threadID), after: lastSuccess, now: now()) else { return }
+        guard settings.claim(key: host.attemptKey(threadID: threadID), failed: failed, history: turns, now: now()) else { return }
         switch option {
         case .goal: try await connection.restoreGoal(threadID: threadID)
         case .ordinary: try await connection.continueOrdinary(threadID: threadID, after: failed)
