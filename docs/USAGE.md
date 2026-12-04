@@ -15,8 +15,8 @@ The physical bar is available on supported hardware. The screen bar follows
 the bottom Dock on its display, placing quota at the lower left and conversation
 cards on both sides of the Dock. Both surfaces are enabled on first use where
 available. Scroll over either group for more conversations, click a card to
-open its task, or click quota to refresh. Hover for the full model, host, and
-exact context counts. Dock Bar withdraws when the Dock disappears or moves to
+open its task, or click quota to refresh. The compact detail line groups the model and
+context percentage. Hover for the full title and available project details. Dock Bar withdraws when the Dock disappears or moves to
 the side. **Task order** applies to both displays.
 
 ## Read the status groups

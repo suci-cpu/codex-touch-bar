@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Compact the Dock quota and conversation cards and group the model with its context percentage.
+
 - Retry successive confirmed transient turn failures with a capped exponential delay and persistent per-turn deduplication.
 
 - Check the owning app-server for local and managed SSH conversations when automatic continuation is enabled.

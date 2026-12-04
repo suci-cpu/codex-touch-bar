@@ -2,6 +2,10 @@ import AppKit
 import ApplicationServices
 
 struct DockBarLayout: Equatable {
+    static let cardGap: CGFloat = 4
+    static let maximumCardWidth: CGFloat = 180
+    private static let minimumCardWidth: CGFloat = 132
+
     let dock: CGRect
     let quota: CGRect
     let left: CGRect
@@ -18,19 +22,17 @@ struct DockBarLayout: Equatable {
         let rightWidth = max(0, screen.maxX - dock.maxX - 2 * inset)
         let height = min(44, max(28, dock.maxY - screen.minY - 4))
         let y = screen.minY + 2
-        let quotaWidth = min(156, leftWidth)
+        let quotaWidth = min(144, leftWidth)
         let quota = CGRect(x: screen.minX + inset, y: y, width: quotaWidth, height: height)
         let left = CGRect(x: quota.maxX + 5, y: y, width: max(0, leftWidth - quotaWidth - 5), height: height)
         let right = CGRect(x: dock.maxX + inset, y: y, width: rightWidth, height: height)
-        func slots(_ width: CGFloat) -> Int {
-            guard width >= 132 else { return 0 }
-            return max(1, Int((width + 4) / 222))
-        }
-        // Keep card membership stable during transient Dock magnification.
-        // A narrow wing can still drop slots to maintain a usable click target.
         func visibleSlots(_ width: CGFloat, previousCount: Int?) -> Int {
-            guard let previousCount, previousCount > 0 else { return slots(width) }
-            return min(previousCount, Int(width / 132))
+            let capacity = Int((width + cardGap) / (minimumCardWidth + cardGap))
+            // Keep the same cards under the pointer while the Dock magnifies,
+            // dropping a slot only when it can no longer fit at readable width.
+            if let previousCount, previousCount > 0 { return min(previousCount, capacity) }
+            let compact = Int(ceil((width + cardGap) / (maximumCardWidth + cardGap)))
+            return min(compact, capacity)
         }
         return Self(dock: dock, quota: quota, left: left, right: right,
                     leftCount: visibleSlots(left.width, previousCount: previous?.leftCount),

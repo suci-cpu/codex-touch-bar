@@ -92,7 +92,6 @@ private struct DockBarItem {
     let stateLabel: String
     let trailing: String
     let detail: String
-    let tokens: String
     let accent: NSColor
     let url: URL?
     let quotaLines: [(String, String, String)]
@@ -114,36 +113,20 @@ private struct DockBarItem {
         }
         trailing = card.elapsedText ?? ""
         var fields: [String] = []
-        if session.providerID != "codex" { fields.append(session.providerID) }
-        if session.hostKind == .ssh { fields.append("SSH " + (session.hostName ?? "远程")) }
-        else if session.isRemote { fields.append(session.hostName ?? "远程") }
-        else { fields.append("本机") }
         if let model = card.modelEffortText { fields.append(model) }
         if card.isFastMode { fields.append("Fast") }
+        if let percent = card.contextPercent { fields.append("\(percent)%") }
         detail = fields.joined(separator: " · ")
-        if let percent = card.contextPercent {
-            tokens = "\(Self.count(session.usedTokens))/\(Self.count(session.contextWindow)) · \(percent)%"
-        } else { tokens = "" }
         url = card.openURL
         quotaLines = []
         accent = card.isCompactingContext ? .systemOrange : statusColor(card.state)
         var lines = [title, [card.stateText, trailing].filter { !$0.isEmpty }.joined(separator: " · "), detail]
         if let project = session.projectName { lines.append(project) }
-        if !tokens.isEmpty { lines.append("上下文  \(session.usedTokens) / \(session.contextWindow) tokens") }
         help = lines.joined(separator: "\n")
     }
 
-    private static func count(_ n: Int) -> String {
-        if n < 1000 { return String(n) }
-        if n >= 1_000_000 {
-            return (Double(n) / 1_000_000).formatted(.number.precision(.fractionLength(0...2))) + "M"
-        }
-        let precision = n >= 100_000 ? 0 : 1
-        return (Double(n) / 1000).formatted(.number.precision(.fractionLength(0...precision))) + "k"
-    }
-
     private init(lines: [(String, String, String)], stale: Bool) {
-        id = "quota"; title = ""; stateLabel = ""; trailing = ""; detail = ""; tokens = ""; url = nil
+        id = "quota"; title = ""; stateLabel = ""; trailing = ""; detail = ""; url = nil
         quotaLines = lines
         accent = stale ? .systemOrange : .systemTeal
         help = stale ? "上次读取的用量 · 点击刷新" : "剩余额度与重置时间 · 点击刷新"
@@ -201,8 +184,8 @@ private final class DockBarPanel: NSPanel {
             if isVisible { orderOut(nil) }
             return
         }
-        let gap: CGFloat = 4
-        let width = (area.width - CGFloat(slots - 1) * gap) / CGFloat(slots)
+        let gap = DockBarLayout.cardGap
+        let width = min(DockBarLayout.maximumCardWidth, (area.width - CGFloat(slots - 1) * gap) / CGFloat(slots))
         var frame = area
         frame.size.width = CGFloat(items.count) * (width + gap) - gap
         if self.frame != frame { setFrame(frame, display: false) }
@@ -281,8 +264,8 @@ private final class DockBarButton: NSButton {
             for (i, line) in item.quotaLines.enumerated() {
                 let y = i == 0 ? firstY : secondY
                 text(line.0, 8, y, 21, digits, item.accent)
-                text(line.1, 32, y, 36, name, .white)
-                text(line.2, 70, y, w - 77, digits, muted, right: true)
+                text(line.1, 29, y, 34, name, .white)
+                text(line.2, 64, y, w - 71, digits, muted, right: true)
             }
             return
         }
@@ -290,11 +273,9 @@ private final class DockBarButton: NSButton {
         item.accent.setFill()
         NSBezierPath(ovalIn: NSRect(x: 8, y: cy - 3, width: 6, height: 6)).fill()
         let elapsed = item.trailing.isEmpty ? 0 : ceil((item.trailing as NSString).size(withAttributes: [.font: digits]).width) + 5
-        text(item.stateLabel, 18, firstY, 25, small, item.accent)
-        text(item.title, 45, firstY, w - 52 - elapsed, name, .white)
+        text(item.stateLabel, 17, firstY, 22, small, item.accent)
+        text(item.title, 40, firstY, w - 47 - elapsed, name, .white)
         text(item.trailing, w - 7 - elapsed, firstY, elapsed, digits, muted, right: true)
-        let tokens = item.tokens.isEmpty ? 0 : ceil((item.tokens as NSString).size(withAttributes: [.font: digits]).width) + 5
-        text(item.detail, 8, secondY, w - 15 - tokens, small, muted)
-        text(item.tokens, w - 7 - tokens, secondY, tokens, digits, .white, right: true)
+        text(item.detail, 8, secondY, w - 15, small, muted)
     }
 }

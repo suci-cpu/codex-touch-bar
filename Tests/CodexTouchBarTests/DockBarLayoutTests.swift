@@ -9,13 +9,18 @@ final class DockBarLayoutTests: XCTestCase {
         let original = try XCTUnwrap(DockBarLayout.make(screen: screen, dock: dock))
         let larger = dock.insetBy(dx: -160, dy: 0)
         let resized = try XCTUnwrap(DockBarLayout.make(screen: screen, dock: larger))
+        XCTAssertEqual(original.quota.width, 144)
+        XCTAssertEqual(original.leftCount, 4)
+        XCTAssertEqual(original.rightCount, 4)
         XCTAssertEqual(resized.quota, original.quota)
         XCTAssertLessThan(resized.left.maxX, larger.minX)
         XCTAssertGreaterThan(resized.right.minX, larger.maxX)
         XCTAssertLessThan(resized.leftCount + resized.rightCount, original.leftCount + original.rightCount)
         let hovering = try XCTUnwrap(DockBarLayout.make(screen: screen, dock: larger, hovering: original))
-        XCTAssertEqual(hovering.leftCount, original.leftCount)
+        XCTAssertEqual(hovering.leftCount, 3)
         XCTAssertEqual(hovering.rightCount, original.rightCount)
+        let shrinking = try XCTUnwrap(DockBarLayout.make(screen: screen, dock: dock, hovering: resized))
+        XCTAssertEqual(shrinking.leftCount, resized.leftCount)
     }
 
     func testSideDockAndOffscreenDockHaveNoPanels() {
