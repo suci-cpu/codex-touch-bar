@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Show time remaining until the 7D quota reset with a pink line that shrinks from full to empty.
+
 ## Codex Touch Bar 0.4.4
 
 ### Fixed

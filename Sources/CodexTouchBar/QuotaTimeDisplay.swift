@@ -10,9 +10,9 @@ enum QuotaTimeDisplay {
         return formatter.string(from: now)
     }
 
-    static func elapsedFraction(until reset: Date, windowMinutes: Int, now: Date) -> Double {
+    static func remainingFraction(until reset: Date, windowMinutes: Int, now: Date) -> Double {
         guard windowMinutes > 0 else { return 0 }
-        return min(1, max(0, 1 - reset.timeIntervalSince(now) / (Double(windowMinutes) * 60)))
+        return min(1, max(0, reset.timeIntervalSince(now) / (Double(windowMinutes) * 60)))
     }
 
     static func resetText(

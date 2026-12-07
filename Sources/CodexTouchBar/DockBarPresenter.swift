@@ -67,9 +67,9 @@ final class DockBarPresenter {
         guard let layout else { return }
         quota.display(layout.quota, items: layout.quota.width >= 86 ? [quotaItem] : [], slots: 1)
         let fraction = weeklyWindow.map {
-            QuotaTimeDisplay.elapsedFraction(until: $0.resetsAt, windowMinutes: $0.windowMinutes, now: quotaClockDate)
+            QuotaTimeDisplay.remainingFraction(until: $0.resetsAt, windowMinutes: $0.windowMinutes, now: quotaClockDate)
         }
-        quota.updateQuotaClock(quotaClock, elapsedFraction: fraction)
+        quota.updateQuotaClock(quotaClock, remainingFraction: fraction)
     }
 
     func updateLayout() {
@@ -203,8 +203,8 @@ private final class DockBarPanel: NSPanel {
         }
         if !isVisible { orderFrontRegardless() }
     }
-    func updateQuotaClock(_ label: String, elapsedFraction: Double?) {
-        buttons.first?.updateQuotaClock(label, elapsedFraction: elapsedFraction)
+    func updateQuotaClock(_ label: String, remainingFraction: Double?) {
+        buttons.first?.updateQuotaClock(label, remainingFraction: remainingFraction)
     }
 
     @objc private func selectItem(_ sender: DockBarButton) {
@@ -258,9 +258,9 @@ private final class DockBarButton: NSButton {
     }
     var onScroll: ((CGFloat) -> Void)?
 
-    func updateQuotaClock(_ label: String, elapsedFraction: Double?) {
+    func updateQuotaClock(_ label: String, remainingFraction: Double?) {
         foreground.clock = label
-        foreground.elapsedFraction = elapsedFraction
+        foreground.remainingFraction = remainingFraction
         if let item { setAccessibilityLabel(item.help + "\n本机时间 " + label) }
         foreground.needsDisplay = true
     }
@@ -285,7 +285,7 @@ private final class DockBarForeground: NSView {
     var item: DockBarItem?
     var highlighted = false
     var clock = ""
-    var elapsedFraction: Double?
+    var remainingFraction: Double?
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -324,8 +324,8 @@ private final class DockBarForeground: NSView {
                 text(line.1, 29, y, 34, name, .white)
                 if i == 1 { text(clock, 64, y, w - 71, digits, muted, right: true) }
             }
-            if let elapsedFraction, elapsedFraction > 0 {
-                QuotaResetTrack.fill(in: bounds.insetBy(dx: 8, dy: 0), fraction: elapsedFraction)
+            if let remainingFraction, remainingFraction > 0 {
+                QuotaResetTrack.fill(in: bounds.insetBy(dx: 8, dy: 0), fraction: remainingFraction)
             }
             return
         }

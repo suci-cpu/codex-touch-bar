@@ -682,10 +682,10 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
 
     private func updateWeeklyQuotaView() {
         let fraction = renderedStatus.usage.flatMap { usage in
-            usage.secondaryAvailable ? QuotaTimeDisplay.elapsedFraction(until: usage.secondary.resetsAt,
+            usage.secondaryAvailable ? QuotaTimeDisplay.remainingFraction(until: usage.secondary.resetsAt,
                 windowMinutes: usage.secondary.windowMinutes, now: quotaClockDate) : nil
         }
-        rateViews[Self.secondaryIdentifier]?.updateClock(quotaClock, elapsedFraction: fraction)
+        rateViews[Self.secondaryIdentifier]?.updateClock(quotaClock, remainingFraction: fraction)
     }
 
     private var isPrimaryAvailable: Bool {
@@ -840,10 +840,10 @@ private final class RateMetricView: NSStackView {
         progress.fillColor = model.color.systemColor
     }
 
-    func updateClock(_ text: String, elapsedFraction: Double?) {
+    func updateClock(_ text: String, remainingFraction: Double?) {
         clockLabel.stringValue = text
         clockLabel.setAccessibilityLabel("Local time " + text)
-        progress.elapsedFraction = elapsedFraction
+        progress.remainingFraction = remainingFraction
     }
 }
 
@@ -851,7 +851,7 @@ private final class RateMetricView: NSStackView {
 private final class ProgressTrackView: NSView {
     var fraction: Double = 0 { didSet { needsDisplay = true } }
     var fillColor: NSColor = .systemGreen { didSet { needsDisplay = true } }
-    var elapsedFraction: Double? { didSet { needsDisplay = true } }
+    var remainingFraction: Double? { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds, xRadius: 2.5, yRadius: 2.5)
@@ -866,10 +866,10 @@ private final class ProgressTrackView: NSView {
                 yRadius: 2.5
             ).fill()
         }
-        if let elapsedFraction, elapsedFraction > 0 {
+        if let remainingFraction, remainingFraction > 0 {
             NSGraphicsContext.saveGraphicsState()
             path.addClip()
-            QuotaResetTrack.fill(in: bounds, fraction: elapsedFraction)
+            QuotaResetTrack.fill(in: bounds, fraction: remainingFraction)
             NSGraphicsContext.restoreGraphicsState()
         }
     }

@@ -25,7 +25,8 @@ final class QuotaTimeDisplayTests: XCTestCase {
         XCTAssertEqual(QuotaTimeDisplay.resetText(for: nextDay, includesDate: false, now: now,
                                             locale: locale, timeZone: shanghai), "↻ 12/8 00:10")
     }
-    func testClockUsesNowAndWeeklyProgressUsesTheWindow() throws {
+
+    func testClockUsesNowAndWeeklyProgressShrinksUntilReset() throws {
         let parser = ISO8601DateFormatter()
         let now = try XCTUnwrap(parser.date(from: "2026-12-07T05:15:30Z"))
         let reset = now.addingTimeInterval(2 * 86_400)
@@ -34,11 +35,13 @@ final class QuotaTimeDisplayTests: XCTestCase {
         XCTAssertEqual(QuotaTimeDisplay.clock(at: now, locale: locale, timeZone: shanghai), "Mon 13:15")
         XCTAssertEqual(QuotaTimeDisplay.clock(at: now.addingTimeInterval(60), locale: locale, timeZone: shanghai),
                        "Mon 13:16")
-        XCTAssertEqual(QuotaTimeDisplay.elapsedFraction(until: reset, windowMinutes: 10_080, now: now),
-                       5.0 / 7.0, accuracy: 0.0001)
-        XCTAssertEqual(QuotaTimeDisplay.elapsedFraction(until: reset, windowMinutes: 10_080, now: reset), 1)
-        XCTAssertEqual(QuotaTimeDisplay.elapsedFraction(until: reset, windowMinutes: 10_080,
-                                                       now: reset.addingTimeInterval(-8 * 86_400)), 0)
+        XCTAssertEqual(QuotaTimeDisplay.remainingFraction(until: reset, windowMinutes: 10_080, now: now),
+                       2.0 / 7.0, accuracy: 0.0001)
+        XCTAssertEqual(QuotaTimeDisplay.remainingFraction(until: reset, windowMinutes: 10_080,
+                                                         now: now.addingTimeInterval(86_400)),
+                       1.0 / 7.0, accuracy: 0.0001)
+        XCTAssertEqual(QuotaTimeDisplay.remainingFraction(until: reset, windowMinutes: 10_080, now: reset), 0)
+        XCTAssertEqual(QuotaTimeDisplay.remainingFraction(until: reset, windowMinutes: 10_080,
+                                                       now: reset.addingTimeInterval(-8 * 86_400)), 1)
     }
-
 }
