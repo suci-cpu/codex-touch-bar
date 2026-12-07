@@ -803,11 +803,12 @@ final class TouchBarPresenterTests: XCTestCase {
         let model = TouchBarStatusViewModel(
             status: status(sessionUsed: 98_321, contextWindow: 258_400),
             locale: Locale(identifier: "en_US_POSIX"),
-            timeZone: TimeZone(secondsFromGMT: 0)!
+            timeZone: TimeZone(secondsFromGMT: 0)!,
+            now: Date(timeIntervalSince1970: 1_783_814_400)
         )
 
         XCTAssertEqual(model.primary.label, "5H")
-        XCTAssertEqual(model.primary.resetText, "reset 03:04")
+        XCTAssertEqual(model.primary.resetText, "↻ 03:04")
         XCTAssertEqual(model.primary.percentText, "72%")
         XCTAssertEqual(model.primary.progress, 0.72, accuracy: 0.001)
         XCTAssertEqual(model.secondary.label, "7D")

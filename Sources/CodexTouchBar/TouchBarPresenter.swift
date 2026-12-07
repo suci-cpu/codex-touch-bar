@@ -188,7 +188,8 @@ struct TouchBarStatusViewModel {
         primary = Self.rateMetric(
             window: status.usage.flatMap { $0.primaryAvailable ? $0.primary : nil },
             label: "5H",
-            includesWeekday: false,
+            includesDate: false,
+            now: now,
             isStale: status.usage?.isStale == true,
             availabilityKnown: status.usage != nil,
             locale: locale,
@@ -197,7 +198,8 @@ struct TouchBarStatusViewModel {
         secondary = Self.rateMetric(
             window: status.usage.flatMap { $0.secondaryAvailable ? $0.secondary : nil },
             label: "7D",
-            includesWeekday: true,
+            includesDate: true,
+            now: now,
             isStale: status.usage?.isStale == true,
             availabilityKnown: status.usage != nil,
             locale: locale,
@@ -294,7 +296,8 @@ struct TouchBarStatusViewModel {
     private static func rateMetric(
         window: RateWindow?,
         label: String,
-        includesWeekday: Bool,
+        includesDate: Bool,
+        now: Date,
         isStale: Bool,
         availabilityKnown: Bool,
         locale: Locale,
@@ -310,15 +313,12 @@ struct TouchBarStatusViewModel {
                 isStale: false
             )
         }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = timeZone
-        formatter.setLocalizedDateFormatFromTemplate(includesWeekday ? "EEE HH:mm" : "HH:mm")
-        let reset = formatter.string(from: window.resetsAt)
+        let reset = QuotaTimeDisplay.resetText(for: window.resetsAt, includesDate: includesDate,
+                                         now: now, locale: locale, timeZone: timeZone)
         let remaining = window.remainingPercent
         return RateMetricViewModel(
             label: label,
-            resetText: includesWeekday ? reset : "reset \(reset)",
+            resetText: reset,
             percentText: "\(remaining)%",
             progress: Double(remaining) / 100,
             color: color(for: remaining),
@@ -380,6 +380,8 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private var statusModel = TouchBarStatusViewModel(status: .init(usage: nil, session: nil))
     private var renderedStatus = TouchBarStatusSnapshot(usage: nil, session: nil)
     private var activeSessionID: String?
+    private var quotaClock = QuotaTimeDisplay.clock(at: .now)
+    private var quotaClockDate = Date.now
     private var rateViews: [NSTouchBarItem.Identifier: RateMetricView] = [:]
     private var sessionScrubber: SessionScrubberView?
     private var textWidthConstraints: [NSTouchBarItem.Identifier: NSLayoutConstraint] = [:]
@@ -593,6 +595,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             item.visibilityPriority = identifier == Self.secondaryIdentifier ? .high : .low
             item.view = view
             view.apply(identifier == Self.primaryIdentifier ? statusModel.primary : statusModel.secondary)
+            if identifier == Self.secondaryIdentifier { updateWeeklyQuotaView() }
             return item
         }
         if identifier == Self.sessionIdentifier {
@@ -667,7 +670,22 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private func refreshViews() {
         rateViews[Self.primaryIdentifier]?.apply(statusModel.primary)
         rateViews[Self.secondaryIdentifier]?.apply(statusModel.secondary)
+        updateWeeklyQuotaView()
         sessionScrubber?.apply(displayedSessions, focusedSessionID: activeSessionID)
+    }
+
+    func updateQuotaClock(_ label: String, now: Date) {
+        quotaClock = label
+        quotaClockDate = now
+        updateWeeklyQuotaView()
+    }
+
+    private func updateWeeklyQuotaView() {
+        let fraction = renderedStatus.usage.flatMap { usage in
+            usage.secondaryAvailable ? QuotaTimeDisplay.elapsedFraction(until: usage.secondary.resetsAt,
+                windowMinutes: usage.secondary.windowMinutes, now: quotaClockDate) : nil
+        }
+        rateViews[Self.secondaryIdentifier]?.updateClock(quotaClock, elapsedFraction: fraction)
     }
 
     private var isPrimaryAvailable: Bool {
@@ -753,7 +771,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
 @MainActor
 private final class RateMetricView: NSStackView {
     private let nameLabel = NSTextField(labelWithString: "")
-    private let resetLabel = NSTextField(labelWithString: "")
+    private let clockLabel = NSTextField(labelWithString: "")
     private let percentLabel = NSTextField(labelWithString: "")
     private let staleLabel = NSTextField(labelWithString: "•")
     private let progress = ProgressTrackView()
@@ -766,7 +784,7 @@ private final class RateMetricView: NSStackView {
         orientation = .vertical
         spacing = 3
         alignment = .leading
-        let details = [resetLabel, percentLabel, staleLabel]
+        let details = [clockLabel, percentLabel, staleLabel]
         let header = compact ? NSStackView() : NSStackView(views: [nameLabel] + details)
         header.orientation = .horizontal
         header.spacing = compact ? 4 : 5
@@ -777,15 +795,15 @@ private final class RateMetricView: NSStackView {
         } else {
             header.distribution = .fill
         }
-        resetLabel.textColor = .secondaryLabelColor
-        resetLabel.font = .systemFont(ofSize: 9, weight: .regular)
-        resetLabel.lineBreakMode = .byTruncatingTail
+        clockLabel.textColor = .secondaryLabelColor
+        clockLabel.font = .systemFont(ofSize: 9, weight: .regular)
+        clockLabel.lineBreakMode = .byTruncatingTail
         nameLabel.font = .systemFont(ofSize: 10, weight: .semibold)
         percentLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .bold)
         staleLabel.font = .monospacedSystemFont(ofSize: 11, weight: .bold)
         staleLabel.textColor = .systemYellow
         staleLabel.isHidden = true
-        resetLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        clockLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         addArrangedSubview(header)
         addArrangedSubview(progress)
         header.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
@@ -811,12 +829,21 @@ private final class RateMetricView: NSStackView {
             "Refresh \(model.label) quota" + (model.isStale ? ", data delayed" : "")
         )
         nameLabel.stringValue = model.label
-        resetLabel.stringValue = model.resetText
+        let resetHelp = model.resetText.hasPrefix("↻ ") ? "Quota resets " + model.resetText.dropFirst(2) : nil
+        toolTip = resetHelp
+        setAccessibilityHelp(resetHelp)
+        clockLabel.isHidden = model.label != "7D"
         percentLabel.stringValue = model.percentText
         percentLabel.textColor = model.color.systemColor
         staleLabel.isHidden = !model.isStale
         progress.fraction = model.progress
         progress.fillColor = model.color.systemColor
+    }
+
+    func updateClock(_ text: String, elapsedFraction: Double?) {
+        clockLabel.stringValue = text
+        clockLabel.setAccessibilityLabel("Local time " + text)
+        progress.elapsedFraction = elapsedFraction
     }
 }
 
@@ -824,19 +851,27 @@ private final class RateMetricView: NSStackView {
 private final class ProgressTrackView: NSView {
     var fraction: Double = 0 { didSet { needsDisplay = true } }
     var fillColor: NSColor = .systemGreen { didSet { needsDisplay = true } }
+    var elapsedFraction: Double? { didSet { needsDisplay = true } }
 
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds, xRadius: 2.5, yRadius: 2.5)
         NSColor.quaternaryLabelColor.setFill()
         path.fill()
         let width = bounds.width * min(1, max(0, fraction))
-        guard width > 0 else { return }
-        fillColor.setFill()
-        NSBezierPath(
-            roundedRect: NSRect(x: 0, y: 0, width: width, height: bounds.height),
-            xRadius: 2.5,
-            yRadius: 2.5
-        ).fill()
+        if width > 0 {
+            fillColor.setFill()
+            NSBezierPath(
+                roundedRect: NSRect(x: 0, y: 0, width: width, height: bounds.height),
+                xRadius: 2.5,
+                yRadius: 2.5
+            ).fill()
+        }
+        if let elapsedFraction, elapsedFraction > 0 {
+            NSGraphicsContext.saveGraphicsState()
+            path.addClip()
+            QuotaResetTrack.fill(in: bounds, fraction: elapsedFraction)
+            NSGraphicsContext.restoreGraphicsState()
+        }
     }
 }
 

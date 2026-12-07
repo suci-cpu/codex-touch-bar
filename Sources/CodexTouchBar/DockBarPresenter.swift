@@ -10,6 +10,9 @@ final class DockBarPresenter {
     private var layout: DockBarLayout?
     private var rows: [DockBarItem] = []
     private var quotaItem = DockBarItem.quota(nil)
+    private var weeklyWindow: RateWindow?
+    private var quotaClock = QuotaTimeDisplay.clock(at: .now)
+    private var quotaClockDate = Date.now
     private var first = 0
     private var wheelRemainder: CGFloat = 0
     private var lastWheel = Date.distantPast
@@ -50,7 +53,23 @@ final class DockBarPresenter {
         }
         if let anchor, let index = rows.firstIndex(where: { $0.id == anchor }) { first = index }
         quotaItem = .quota(status.usage)
+        weeklyWindow = status.usage.flatMap { $0.secondaryAvailable ? $0.secondary : nil }
         render()
+    }
+
+    func updateQuotaClock(_ label: String, now: Date) {
+        quotaClock = label
+        quotaClockDate = now
+        renderQuota()
+    }
+
+    private func renderQuota() {
+        guard let layout else { return }
+        quota.display(layout.quota, items: layout.quota.width >= 86 ? [quotaItem] : [], slots: 1)
+        let fraction = weeklyWindow.map {
+            QuotaTimeDisplay.elapsedFraction(until: $0.resetsAt, windowMinutes: $0.windowMinutes, now: quotaClockDate)
+        }
+        quota.updateQuotaClock(quotaClock, elapsedFraction: fraction)
     }
 
     func updateLayout() {
@@ -78,7 +97,7 @@ final class DockBarPresenter {
             for panel in [quota, left, right] where panel.isVisible { panel.orderOut(nil) }
             return
         }
-        quota.display(layout.quota, items: layout.quota.width >= 86 ? [quotaItem] : [], slots: 1)
+        renderQuota()
         first = min(first, max(0, rows.count - layout.leftCount - layout.rightCount))
         let visible = rows.dropFirst(first)
         left.display(layout.left, items: Array(visible.prefix(layout.leftCount)), slots: layout.leftCount)
@@ -118,16 +137,16 @@ private struct DockBarItem {
         id = "quota"; title = ""; card = nil; trailing = ""; modelText = ""; contextText = ""; url = nil
         quotaLines = lines
         accent = stale ? .systemOrange : .systemTeal
-        help = stale ? "上次读取的用量 · 点击刷新" : "剩余额度与重置时间 · 点击刷新"
+        let summary = stale ? "上次读取的用量 · 点击刷新" : "剩余额度与重置时间 · 点击刷新"
+        help = ([summary] + lines.map { [$0.0, $0.1, $0.2].filter { !$0.isEmpty }.joined(separator: " ") })
+            .joined(separator: "\n")
     }
 
     static func quota(_ usage: UsageSnapshot?) -> Self {
         func row(_ name: String, _ window: RateWindow?) -> (String, String, String) {
             guard let window else { return (name, "—", "") }
-            let format = name == "5H" ? "HHmm" : "MdHHmm"
-            let formatter = DateFormatter()
-            formatter.setLocalizedDateFormatFromTemplate(format)
-            return (name, "\(window.remainingPercent)%", formatter.string(from: window.resetsAt))
+            let reset = QuotaTimeDisplay.resetText(for: window.resetsAt, includesDate: name == "7D")
+            return (name, "\(window.remainingPercent)%", reset)
         }
         return Self(lines: [
             row("5H", usage.flatMap { $0.primaryAvailable ? $0.primary : nil }),
@@ -184,6 +203,10 @@ private final class DockBarPanel: NSPanel {
         }
         if !isVisible { orderFrontRegardless() }
     }
+    func updateQuotaClock(_ label: String, elapsedFraction: Double?) {
+        buttons.first?.updateQuotaClock(label, elapsedFraction: elapsedFraction)
+    }
+
     @objc private func selectItem(_ sender: DockBarButton) {
         if let item = sender.pressedItem ?? sender.item { onSelect?(item) }
     }
@@ -235,6 +258,13 @@ private final class DockBarButton: NSButton {
     }
     var onScroll: ((CGFloat) -> Void)?
 
+    func updateQuotaClock(_ label: String, elapsedFraction: Double?) {
+        foreground.clock = label
+        foreground.elapsedFraction = elapsedFraction
+        if let item { setAccessibilityLabel(item.help + "\n本机时间 " + label) }
+        foreground.needsDisplay = true
+    }
+
     private(set) var pressedItem: DockBarItem?
     override func mouseDown(with event: NSEvent) {
         pressedItem = item
@@ -254,6 +284,8 @@ private final class DockBarButton: NSButton {
 private final class DockBarForeground: NSView {
     var item: DockBarItem?
     var highlighted = false
+    var clock = ""
+    var elapsedFraction: Double?
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
@@ -290,7 +322,10 @@ private final class DockBarForeground: NSView {
                 let y = i == 0 ? firstY : secondY
                 text(line.0, 8, y, 21, digits, item.accent)
                 text(line.1, 29, y, 34, name, .white)
-                text(line.2, 64, y, w - 71, digits, muted, right: true)
+                if i == 1 { text(clock, 64, y, w - 71, digits, muted, right: true) }
+            }
+            if let elapsedFraction, elapsedFraction > 0 {
+                QuotaResetTrack.fill(in: bounds.insetBy(dx: 8, dy: 0), fraction: elapsedFraction)
             }
             return
         }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## Codex Touch Bar 0.4.4
+
+### Fixed
+
+- Show the local clock on each 7D quota card. A thin pink line shows the elapsed part of the seven-day quota window, and the reset date is available in the quota help.
+
+## Codex Touch Bar 0.4.3
+
 ### Changed
 
 - Share English session states and animated indicators across both bars. Blue and violet card backgrounds distinguish standard and Ultra effort, with a moving highlight in Fast mode. Both bars show the Fast label alongside the model and place elapsed time at the top right.

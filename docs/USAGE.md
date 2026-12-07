@@ -20,7 +20,7 @@ the side. **Task order** applies to both displays.
 
 ## Read the status groups
 
-- `5H` and `7D` — only the quota windows the account actually provides, with remaining percentage and reset time. A separate yellow dot means the value is stale.
+- `5H` and `7D` — only the quota windows the account actually provides, with the remaining percentage. The 7D card shows the Mac’s current time, and its thin pink line fills as the seven-day reset window elapses. Quota help includes the next reset time. A separate yellow dot means the value is stale.
 - Session scrubber — local and remote tasks share the available session area, with up to six complete cards. Swipe horizontally for cards beyond the visible area. Each card shows state and task identity first, then the recorded time, model/effort, and context percentage whenever available. Time counts up from a verified current start, or shows the latest recorded turn duration.
 
 Quota windows are identified by duration, not response order. If the account plan exposes only one window, the missing window takes no Touch Bar space. A `--` value means the helper could not obtain a current or eligible cached value.
