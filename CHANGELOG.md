@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Codex Touch Bar 0.4.6
+
 ### Added
 
 - Show each conversation’s cumulative tokens at the bottom right of its card (K/M/B), separate from context percentage and account quota.
