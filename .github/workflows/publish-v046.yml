@@ -1,0 +1,40 @@
+name: Publish Codex Touch Bar v0.4.6
+on:
+  push:
+    branches: ['release/v0.4.6-publish']
+permissions:
+  contents: write
+concurrency:
+  group: publish-codex-touch-bar-v0.4.6
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      RELEASE_SOURCE: e5bcce466fbbb5cf14cdc35bc6313c193c0dae07
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: e5bcce466fbbb5cf14cdc35bc6313c193c0dae07
+          persist-credentials: false
+      - name: Run tests and build verified release
+        run: |
+          swift test
+          swift build -c release
+          bash scripts/build-release.sh
+          (cd release && shasum -a 256 -c SHA256SUMS)
+      - name: Publish verified archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > /tmp/v046-notes.md <<'NOTES'
+          - Conversation cards now show cumulative tokens in the lower-right corner (K/M/B). Context percentage and the 7D allowance are unchanged; no credit estimate is shown.
+          - Supports local and SSH-hosted sessions when Codex reports a cumulative count.
+          - Download the archive for your Mac: `x86_64` for Intel or `arm64` for Apple silicon. Verify it using SHA256SUMS, quit the old app, then replace it in Applications.
+
+          The archives are checked for signature and architecture. Physical Touch Bar layout on Intel hardware has not yet been verified for this version.
+          NOTES
+          gh release create v0.4.6 --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SOURCE" --title "Codex Touch Bar 0.4.6" --notes-file /tmp/v046-notes.md --draft release/Codex-Touch-Bar-0.4.6-macos-arm64.zip release/Codex-Touch-Bar-0.4.6-macos-x86_64.zip release/SHA256SUMS
+          gh release view v0.4.6 --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[].name] | sort | join(",")' | grep -Fx 'Codex-Touch-Bar-0.4.6-macos-arm64.zip,Codex-Touch-Bar-0.4.6-macos-x86_64.zip,SHA256SUMS'
+          gh release edit v0.4.6 --repo "$GITHUB_REPOSITORY" --draft=false --latest
