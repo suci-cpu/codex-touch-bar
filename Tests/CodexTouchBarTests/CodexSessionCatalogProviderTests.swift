@@ -1210,7 +1210,9 @@ final class CodexSessionCatalogProviderTests: XCTestCase {
             let sessions = try await provider.fetchSessions()
             let session = try XCTUnwrap(sessions.first)
             XCTAssertEqual(session.executionState, state)
-            XCTAssertEqual(session.activeSince, state == .working ? start.map(Date.init(timeIntervalSince1970:)) : nil)
+            // A waiting turn keeps the same timer, while an idle turn clears it.
+            let keepsTurnTimer = state == .working || state == .waiting
+            XCTAssertEqual(session.activeSince, keepsTurnTimer ? start.map(Date.init(timeIntervalSince1970:)) : nil)
         }
     }
 
