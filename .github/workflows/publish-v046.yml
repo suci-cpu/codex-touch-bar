@@ -12,11 +12,11 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 25
     env:
-      RELEASE_SOURCE: e5bcce466fbbb5cf14cdc35bc6313c193c0dae07
+      RELEASE_SOURCE: 0976215174e9ab7b05291753cd0d9a1116e59b16
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          ref: e5bcce466fbbb5cf14cdc35bc6313c193c0dae07
+          ref: 0976215174e9ab7b05291753cd0d9a1116e59b16
           persist-credentials: false
       - name: Run tests and build verified release
         run: |
