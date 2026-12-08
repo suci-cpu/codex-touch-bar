@@ -6,10 +6,10 @@ permissions:
   contents: write
 concurrency:
   group: publish-codex-touch-bar-v0.4.6
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   publish:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 25
     env:
       RELEASE_SOURCE: 9289baa7ba889fa9af0c989f2c8a7d99b60f14c7
