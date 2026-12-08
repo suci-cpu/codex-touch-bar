@@ -152,6 +152,7 @@ private enum SessionSnapshotMerger {
             title: match.title ?? current.title,
             usedTokens: currentHasContext ? current.usedTokens : match.usedTokens,
             contextWindow: currentHasContext ? current.contextWindow : match.contextWindow,
+            cumulativeTokens: CumulativeTokenDisplay.merge(match.cumulativeTokens, current.cumulativeTokens),
             model: currentHasModel ? current.model : match.model,
             effort: currentHasModel ? current.effort : match.effort,
             // The collection already reconciles rollout and runtime settings.

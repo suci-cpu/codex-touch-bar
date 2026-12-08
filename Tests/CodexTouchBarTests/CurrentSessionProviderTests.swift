@@ -41,6 +41,7 @@ final class CurrentSessionProviderTests: XCTestCase {
         ).fetchSession()
 
         XCTAssertEqual(snapshot.usedTokens, 98_321)
+        XCTAssertEqual(snapshot.cumulativeTokens, 20_000_000)
         XCTAssertEqual(snapshot.contextWindow, 258_400)
         XCTAssertEqual(snapshot.model, "gpt-5.6-sol")
         XCTAssertEqual(snapshot.effort, "medium")

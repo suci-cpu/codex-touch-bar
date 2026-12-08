@@ -137,6 +137,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
                         title: title.isEmpty ? nil : title,
                         usedTokens: local?.usedTokens ?? 0,
                         contextWindow: local?.contextWindow ?? 0,
+                        cumulativeTokens: local?.cumulativeTokens,
                         model: local?.model ?? metadata?.model,
                         effort: local?.effort ?? metadata?.effort,
                         serviceTier: local?.serviceTier,
@@ -285,7 +286,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             guard session.row.hostKind == .ssh, recentSSHHosts.contains(session.row.hostID) else { return nil }
             if let snapshot = runtimeByIndex[index],
                Self.hasFreshState(snapshot, now: referenceDate),
-               snapshot.model != nil, (snapshot.contextWindow ?? 0) > 0,
+               snapshot.model != nil, (snapshot.contextWindow ?? 0) > 0, snapshot.cumulativeTokens != nil,
                (snapshot.activeSince != nil || snapshot.lastTurnDuration != nil) {
                 return nil
             }
@@ -374,6 +375,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             title: snapshot.title,
             usedTokens: snapshot.usedTokens,
             contextWindow: snapshot.contextWindow,
+            cumulativeTokens: snapshot.cumulativeTokens,
             model: snapshot.model,
             effort: snapshot.effort,
             serviceTier: snapshot.serviceTier,
@@ -450,6 +452,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             title: snapshot.title,
             usedTokens: hasContext ? runtime.usedTokens! : snapshot.usedTokens,
             contextWindow: hasContext ? runtime.contextWindow! : snapshot.contextWindow,
+            cumulativeTokens: CumulativeTokenDisplay.merge(snapshot.cumulativeTokens, runtime.cumulativeTokens),
             model: hasModel ? (runtime.model ?? snapshot.model) : snapshot.model,
             effort: hasModel ? (runtime.effort ?? snapshot.effort) : snapshot.effort,
             // A fresh Desktop snapshot may explicitly clear the current tier.
@@ -507,6 +510,7 @@ struct CodexSessionCatalogProvider: SessionCollectionFetching, Sendable {
             title: snapshot.title,
             usedTokens: snapshot.usedTokens,
             contextWindow: snapshot.contextWindow,
+            cumulativeTokens: snapshot.cumulativeTokens,
             model: snapshot.model,
             effort: snapshot.effort,
             serviceTier: snapshot.serviceTier,

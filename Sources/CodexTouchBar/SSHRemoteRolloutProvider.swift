@@ -49,6 +49,7 @@ actor SSHRemoteRolloutProvider {
         let serviceTier: String?
         let usedTokens: Int?
         let contextWindow: Int?
+        let cumulativeTokens: Int?
         let contextObservedAt: TimeInterval?
         let modelObservedAt: TimeInterval?
     }
@@ -75,6 +76,7 @@ actor SSHRemoteRolloutProvider {
             snapshots[identity] = CodexDesktopThreadSnapshot(
                 identity: identity, source: .sshRollout, observedAt: now,
                 usedTokens: record.usedTokens, contextWindow: record.contextWindow,
+                cumulativeTokens: record.cumulativeTokens,
                 model: record.model, effort: record.effort, serviceTier: record.serviceTier,
                 executionState: record.state.flatMap(SessionExecutionState.init(rawValue:)),
                 activeSince: record.startedAt.map(Date.init(timeIntervalSince1970:)),
@@ -178,6 +180,12 @@ actor SSHRemoteRolloutProvider {
                     terminal = False
                 elif kind == 'token_count' and isinstance(data.get('info'), dict):
                     info = data['info']
+                    totals = info.get('total_token_usage')
+                    if isinstance(totals, dict):
+                        inp, out = totals.get('input_tokens'), totals.get('output_tokens')
+                        count = inp + out if all(type(n) is int and n >= 0 for n in (inp, out)) else totals.get('total_tokens')
+                        if type(count) is int and 0 <= count <= 2**63 - 1:
+                            result['cumulativeTokens'] = max(result.get('cumulativeTokens', 0), count)
                     usage = info.get('last_token_usage') or {}
                     used, window = usage.get('total_tokens'), info.get('model_context_window')
                     if isinstance(used, int) and isinstance(window, int) and used >= 0 and window > 0:

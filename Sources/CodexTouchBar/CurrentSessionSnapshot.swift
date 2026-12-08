@@ -206,6 +206,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
     let title: String?
     let usedTokens: Int
     let contextWindow: Int
+    let cumulativeTokens: Int?
     let model: String?
     let effort: String?
     let serviceTier: String?
@@ -237,6 +238,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         title: String? = nil,
         usedTokens: Int,
         contextWindow: Int,
+        cumulativeTokens: Int? = nil,
         model: String?,
         effort: String?,
         serviceTier: String? = nil,
@@ -264,6 +266,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         self.title = title
         self.usedTokens = usedTokens
         self.contextWindow = contextWindow
+        self.cumulativeTokens = cumulativeTokens.flatMap { $0 >= 0 ? $0 : nil }
         self.model = model
         self.effort = effort
         self.serviceTier = serviceTier
@@ -313,7 +316,7 @@ struct CurrentSessionSnapshot: Equatable, Sendable {
         )
         return .init(
             sessionID: sessionID, threadID: threadID, title: title,
-            usedTokens: usedTokens, contextWindow: contextWindow,
+            usedTokens: usedTokens, contextWindow: contextWindow, cumulativeTokens: cumulativeTokens,
             model: model, effort: effort, serviceTier: serviceTier, observedAt: observedAt,
             lastActivityAt: lastActivityAt,
             contextObservedAt: contextObservedAt, modelObservedAt: modelObservedAt,

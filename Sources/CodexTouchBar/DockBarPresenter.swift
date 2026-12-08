@@ -129,6 +129,7 @@ private struct DockBarItem {
         accent = card.stateColor
         var lines = [title, [card.stateText, trailing].filter { !$0.isEmpty }.joined(separator: " · "), modelText]
         if !contextText.isEmpty { lines.append("上下文 " + contextText) }
+        if let usage = card.cumulativeTokenHelp { lines.append(usage) }
         if let project = session.projectName { lines.append(project) }
         help = lines.joined(separator: "\n")
     }
@@ -338,9 +339,15 @@ private final class DockBarForeground: NSView {
         text(item.title, titleX, firstY, w - titleX - 7 - elapsed, name, .white)
         text(item.trailing, w - 7 - elapsed, firstY, elapsed, digits, muted, right: true)
         let percentWidth = ceil((item.contextText as NSString).size(withAttributes: [.font: digits]).width)
-        let percentX = w - 7 - percentWidth
-        let modelEnd = percentWidth > 0 ? percentX - 4 : w - 7
+        let tokens = card.cumulativeTokenText ?? ""
+        let tokenFont = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
+        let tokenWidth = ceil((tokens as NSString).size(withAttributes: [.font: tokenFont]).width)
+        let tokenX = w - 7 - tokenWidth
+        let detailsEnd = tokenWidth > 0 ? tokenX - 5 : w - 7
+        let percentX = detailsEnd - percentWidth
+        let modelEnd = percentWidth > 0 ? percentX - 4 : detailsEnd
         text(item.modelText, 8, secondY, modelEnd - 8, small, muted)
         text(item.contextText, percentX, secondY, percentWidth, digits, muted, right: true)
+        text(tokens, tokenX, secondY, tokenWidth, tokenFont, muted, right: true)
     }
 }

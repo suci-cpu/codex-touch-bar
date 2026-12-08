@@ -251,6 +251,7 @@ final class CodexDesktopIPCProtocolTests: XCTestCase {
         ))
 
         XCTAssertNil(snapshot.usedTokens)
+        XCTAssertEqual(snapshot.cumulativeTokens, 999_999)
         XCTAssertEqual(snapshot.contextWindow, 200_000)
     }
 

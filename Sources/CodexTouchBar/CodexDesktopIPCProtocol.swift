@@ -39,6 +39,7 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
     let observedAt: Date
     let usedTokens: Int?
     let contextWindow: Int?
+    let cumulativeTokens: Int?
     let model: String?
     let effort: String?
     let serviceTier: String?
@@ -56,6 +57,7 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
         observedAt: Date = .now,
         usedTokens: Int?,
         contextWindow: Int?,
+        cumulativeTokens: Int? = nil,
         model: String?,
         effort: String?,
         serviceTier: String? = nil,
@@ -72,6 +74,7 @@ struct CodexDesktopThreadSnapshot: Equatable, Sendable {
         self.observedAt = observedAt
         self.usedTokens = usedTokens
         self.contextWindow = contextWindow
+        self.cumulativeTokens = cumulativeTokens
         self.model = model
         self.effort = effort
         self.serviceTier = serviceTier
@@ -284,6 +287,11 @@ enum CodexDesktopIPCMessageFactory {
             observedAt: observedAt,
             usedTokens: usedTokens,
             contextWindow: contextWindow,
+            cumulativeTokens: CumulativeTokenDisplay.count(
+                input: integer(at: ["total", "inputTokens"], in: tokenUsage),
+                output: integer(at: ["total", "outputTokens"], in: tokenUsage),
+                total: integer(at: ["total", "totalTokens"], in: tokenUsage)
+            ),
             model: currentReroutedModel(in: state) ?? fields.model,
             effort: fields.effort ?? fields.fallbackEffort,
             serviceTier: currentServiceTier(in: state),

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Show each conversation’s cumulative tokens at the bottom right of its card (K/M/B), separate from context percentage and account quota.
+
 ### Changed
 
 - Show time remaining until the 7D quota reset with a pink line that shrinks from full to empty.

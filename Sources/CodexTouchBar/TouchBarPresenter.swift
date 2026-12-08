@@ -150,12 +150,19 @@ struct SessionCardViewModel: Equatable {
     let isCurrentElapsedTime: Bool
     let contextPercent: Int?
     let contextProgress: Double?
+    let cumulativeTokens: Int?
     let isCompactingContext: Bool
     let state: SessionExecutionState
     let stateText: String
 }
 
 extension SessionCardViewModel {
+    var cumulativeTokenText: String? { cumulativeTokens.map(CumulativeTokenDisplay.compact) }
+
+    var cumulativeTokenHelp: String? {
+        cumulativeTokens.map { "累计 \($0.formatted()) tokens" }
+    }
+
     var modelDetailText: String {
         [modelEffortText, isFastMode ? "Fast" : nil].compactMap { $0 }.joined(separator: " · ")
     }
@@ -260,6 +267,7 @@ struct TouchBarStatusViewModel {
             isCurrentElapsedTime: session.executionState.tracksElapsedTime && session.activeSince != nil,
             contextPercent: percent,
             contextProgress: percent.map { Double($0) / 100 },
+            cumulativeTokens: session.cumulativeTokens,
             isCompactingContext: session.isCompactingContext,
             state: session.executionState,
             stateText: stateText
@@ -1101,6 +1109,8 @@ private final class SessionCardView: NSView {
     private let elapsedLabel = NSTextField(labelWithString: "")
     private let modelLabel = NSTextField(labelWithString: "")
     private let contextLabel = NSTextField(labelWithString: "")
+    private let cumulativeLabel = NSTextField(labelWithString: "")
+    private let cumulativeSpacer = NSView()
     private let contextProgress = ProgressTrackView()
     private let details = NSStackView()
     private let separator = NSBox()
@@ -1132,6 +1142,10 @@ private final class SessionCardView: NSView {
         contextLabel.font = .monospacedDigitSystemFont(ofSize: 9, weight: .semibold)
         contextLabel.alignment = .right
         contextLabel.identifier = NSUserInterfaceItemIdentifier("codex.task-context-percent")
+        cumulativeLabel.font = .monospacedDigitSystemFont(ofSize: 8, weight: .medium)
+        cumulativeLabel.textColor = .secondaryLabelColor
+        cumulativeLabel.alignment = .right
+        cumulativeLabel.identifier = NSUserInterfaceItemIdentifier("codex.task-cumulative-tokens")
         contextProgress.fillColor = .systemBlue
         contextProgress.identifier = NSUserInterfaceItemIdentifier("codex.task-context-progress")
 
@@ -1140,7 +1154,7 @@ private final class SessionCardView: NSView {
         header.orientation = .horizontal
         header.alignment = .centerY
         header.spacing = 4
-        [modelLabel, contextProgress, contextLabel]
+        [modelLabel, contextProgress, contextLabel, cumulativeSpacer, cumulativeLabel]
             .forEach(details.addArrangedSubview)
         details.orientation = .horizontal
         details.alignment = .centerY
@@ -1179,6 +1193,10 @@ private final class SessionCardView: NSView {
         elapsedLabel.setContentHuggingPriority(.required, for: .horizontal)
         modelLabel.setContentHuggingPriority(.required, for: .horizontal)
         contextLabel.setContentHuggingPriority(.required, for: .horizontal)
+        contextLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        cumulativeLabel.setContentHuggingPriority(.required, for: .horizontal)
+        cumulativeLabel.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
+        cumulativeSpacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         contextProgress.setContentHuggingPriority(.required, for: .horizontal)
         setAccessibilityElement(true)
     }
@@ -1203,7 +1221,11 @@ private final class SessionCardView: NSView {
         representedModel = model
         stateLabel.stringValue = model.stateText
         taskLabel.stringValue = model.taskText
-        taskLabel.toolTip = model.taskText
+        taskLabel.toolTip = [model.taskText, model.cumulativeTokenHelp].compactMap { $0 }.joined(separator: "\n")
+        cumulativeLabel.stringValue = model.cumulativeTokenText ?? ""
+        cumulativeLabel.isHidden = model.cumulativeTokenText == nil
+        cumulativeSpacer.isHidden = cumulativeLabel.isHidden
+        cumulativeLabel.toolTip = model.cumulativeTokenHelp
         elapsedLabel.stringValue = model.elapsedText ?? ""
         elapsedLabel.isHidden = model.elapsedText == nil
         modelLabel.stringValue = model.modelDetailText
@@ -1216,7 +1238,7 @@ private final class SessionCardView: NSView {
         contextLabel.isHidden = model.contextPercent == nil
         contextProgress.fraction = model.contextProgress ?? 0
         contextProgress.isHidden = model.contextProgress == nil
-        details.isHidden = modelLabel.isHidden && model.contextPercent == nil
+        details.isHidden = modelLabel.isHidden && model.contextPercent == nil && cumulativeLabel.isHidden
         backdrop.apply(model)
         let color = model.stateColor
         dot.apply(
@@ -1234,6 +1256,7 @@ private final class SessionCardView: NSView {
                 model.modelEffortText.map { "model and effort \($0)" },
                 model.isFastMode ? "fast mode" : nil,
                 model.contextPercent.map { "context \($0) percent" },
+                model.cumulativeTokens.map { "\($0.formatted()) cumulative tokens" },
                 model.isCompactingContext ? "compacting context" : nil,
             ]
                 .compactMap { $0 }

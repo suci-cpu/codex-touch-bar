@@ -171,6 +171,8 @@ struct SessionSnapshotAccumulator {
     private var metadata: [SessionMetadataEvent] = []
     private var settings: [SessionSettingsEvent] = []
     private var latestToken: SessionTokenEvent?
+    private var cumulativeTokens: Int?
+    private var cumulativeTokensAt: Date?
     private var runtime: SessionRuntimeObservation?
     private var taskStartedAt: Date?
     private var lastTurnDuration: TimeInterval?
@@ -183,12 +185,10 @@ struct SessionSnapshotAccumulator {
     }
 
     func snapshot(in candidate: SafeSessionCandidate) -> CurrentSessionSnapshot? {
-        let token = latestToken.flatMap {
-            $0.payload.info.lastTokenUsage.totalTokens >= 0 && $0.payload.info.modelContextWindow > 0 ? $0 : nil
-        }
+        let token = latestToken
         let context = metadata.max(by: { $0.timestamp < $1.timestamp })
         let appliedSettings = settings.max(by: { $0.timestamp < $1.timestamp })
-        guard token != nil || runtime != nil || context != nil || appliedSettings != nil else { return nil }
+        guard token != nil || cumulativeTokens != nil || runtime != nil || context != nil || appliedSettings != nil else { return nil }
         let modelObservedAt = [context?.timestamp, appliedSettings?.timestamp].compactMap { $0 }.max()
         let contextEffort = context?.payload.effort ?? context?.payload.collaborationMode?.settings?.reasoningEffort
         let applied = appliedSettings?.payload.threadSettings
@@ -200,12 +200,13 @@ struct SessionSnapshotAccumulator {
             sessionID: candidate.file.path,
             threadID: CurrentSessionProvider.normalizedThreadID(identity)
                 ?? CurrentSessionProvider.threadID(inRolloutFilename: candidate.file),
-            usedTokens: token?.payload.info.lastTokenUsage.totalTokens ?? 0,
+            usedTokens: token?.payload.info.lastTokenUsage?.totalTokens ?? 0,
             contextWindow: token?.payload.info.modelContextWindow ?? 0,
+            cumulativeTokens: cumulativeTokens,
             model: model,
             effort: effort,
             serviceTier: serviceTier,
-            observedAt: token?.timestamp ?? runtime?.observedAt ?? modelObservedAt ?? .distantPast,
+            observedAt: [token?.timestamp, cumulativeTokensAt].compactMap { $0 }.max() ?? runtime?.observedAt ?? modelObservedAt ?? .distantPast,
             lastActivityAt: [token?.timestamp, runtime?.observedAt].compactMap { $0 }.max(),
             contextObservedAt: token?.timestamp,
             modelObservedAt: modelObservedAt,
@@ -233,9 +234,16 @@ struct SessionSnapshotAccumulator {
             if settings.count > 64 { settings.removeFirst(settings.count - 64) }
         }
         if let event = try? JSONDecoder.currentSession.decode(SessionTokenEvent.self, from: bytes),
-           event.type == "event_msg", event.payload.type == "token_count",
-           latestToken == nil || event.timestamp >= latestToken!.timestamp {
-            latestToken = event
+           event.type == "event_msg", event.payload.type == "token_count" {
+            if let total = event.payload.info.totalTokenUsage?.cumulative {
+                cumulativeTokens = CumulativeTokenDisplay.merge(cumulativeTokens, total)
+                cumulativeTokensAt = max(cumulativeTokensAt ?? .distantPast, event.timestamp)
+            }
+            if (event.payload.info.lastTokenUsage?.totalTokens ?? -1) >= 0,
+               (event.payload.info.modelContextWindow ?? 0) > 0,
+               latestToken == nil || event.timestamp >= latestToken!.timestamp {
+                latestToken = event
+            }
             // Progress confirms an already-running turn is still publishing.
             // Do not let a long task age out solely because task_started is old,
             // and never revive a completed/waiting turn from a later token count.
@@ -315,6 +323,7 @@ private extension CurrentSessionSnapshot {
             title: metadata?.title,
             usedTokens: usedTokens,
             contextWindow: contextWindow,
+            cumulativeTokens: cumulativeTokens,
             model: model ?? metadata?.model,
             effort: effort ?? metadata?.effort,
             serviceTier: serviceTier,
@@ -392,18 +401,31 @@ private struct SessionTokenEvent: Decodable {
     }
 
     struct Info: Decodable {
-        let lastTokenUsage: TokenUsage
-        let modelContextWindow: Int
+        let lastTokenUsage: TokenUsage?
+        let totalTokenUsage: TokenUsage?
+        let modelContextWindow: Int?
 
         enum CodingKeys: String, CodingKey {
             case lastTokenUsage = "last_token_usage"
+            case totalTokenUsage = "total_token_usage"
             case modelContextWindow = "model_context_window"
         }
     }
 
     struct TokenUsage: Decodable {
-        let totalTokens: Int
-        enum CodingKeys: String, CodingKey { case totalTokens = "total_tokens" }
+        let totalTokens: Int?
+        let inputTokens: Int?
+        let outputTokens: Int?
+
+        var cumulative: Int? {
+            CumulativeTokenDisplay.count(input: inputTokens, output: outputTokens, total: totalTokens)
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case totalTokens = "total_tokens"
+            case inputTokens = "input_tokens"
+            case outputTokens = "output_tokens"
+        }
     }
 }
 

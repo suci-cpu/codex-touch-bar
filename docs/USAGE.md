@@ -39,6 +39,10 @@ Task states are deliberately distinct: green `RUN` means fresh runtime evidence 
 
 Both bars use the same English state labels. Working, waiting, synchronizing, and compacting indicators animate; idle and error dots stay still. The session background is blue for standard effort and blue-violet for Ultra. Fast mode moves a highlight across either palette. Cards without model or effort evidence use a neutral background unless Fast is known. Reduce Motion keeps the palettes and uses static indicators.
 
+The lower-right token count is cumulative for that conversation (for example,
+`664K`, `33.1M`, or `1.2B`). Hover for the full count. It is separate from the
+context percentage and 7D quota, and stays blank until a source reports it.
+
 ## Refresh immediately
 
 Tap `5H` or `7D`. The app requests a fresh local read immediately and keeps the previous value visible while it waits. Tapping the persistent status-strip icon also refreshes and re-presents the bar.
