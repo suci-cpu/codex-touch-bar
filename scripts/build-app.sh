@@ -48,9 +48,7 @@ cp "$BIN_DIR/CodexTouchBar" "$CONTENTS/MacOS/CodexTouchBar"
 # packaged copy before signing; the developer build and its symbols stay local.
 xcrun strip -S "$CONTENTS/MacOS/CodexTouchBar"
 cp "$ROOT/Resources/Info.plist" "$CONTENTS/Info.plist"
-if FEED_URL="$(plutil -extract SUFeedURL raw "$CONTENTS/Info.plist" 2>/dev/null)"; then
-    plutil -replace SUFeedURL -string "${FEED_URL%/*}/appcast-$TARGET_ARCH.xml" "$CONTENTS/Info.plist"
-fi
+python3 "$ROOT/scripts/stage-update-config.py" "$CONTENTS/Info.plist" "$TARGET_ARCH"
 cp "$ROOT/Resources/AppIcon.icns" "$CONTENTS/Resources/AppIcon.icns"
 cp "$ROOT/Resources/ModelDisplay.json" "$CONTENTS/Resources/ModelDisplay.json"
 cp "$ROOT/LICENSE" "$CONTENTS/Resources/LICENSE.txt"

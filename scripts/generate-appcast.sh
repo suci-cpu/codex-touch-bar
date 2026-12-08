@@ -10,7 +10,10 @@ TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
 }
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT/Resources/Info.plist")"
 BUILD="$(plutil -extract CFBundleVersion raw "$ROOT/Resources/Info.plist")"
-EXPECTED_KEY="$(plutil -extract SUPublicEDKey raw "$ROOT/Resources/Info.plist")"
+EXPECTED_KEY="${CODEX_TOUCH_BAR_UPDATE_PUBLIC_KEY:-}"
+if [[ -z "$EXPECTED_KEY" ]]; then
+    EXPECTED_KEY="$(plutil -extract SUPublicEDKey raw "$ROOT/Resources/Info.plist")"
+fi
 ACCOUNT="${CODEX_TOUCH_BAR_UPDATE_KEY_ACCOUNT:-io.github.suci-cpu.CodexTouchBar.updates}"
 REPOSITORY="${CODEX_TOUCH_BAR_RELEASE_REPOSITORY:-suci-cpu/codex-touch-bar}"
 [[ "$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Invalid release repository" >&2; exit 2; }
@@ -31,7 +34,7 @@ fi
 
 RELEASE="$ROOT/release"
 (cd "$RELEASE" && shasum -a 256 -c SHA256SUMS)
-python3 - "$ROOT/Resources/Info.plist" "$RELEASE" <<'PY'
+python3 - "$ROOT/Resources/Info.plist" "$RELEASE" "$EXPECTED_KEY" <<'PY'
 import plistlib, struct, sys, zipfile
 from pathlib import Path
 source = plistlib.loads(Path(sys.argv[1]).read_bytes())
@@ -41,8 +44,9 @@ for arch, cpu in [('arm64', 0x0100000C), ('x86_64', 0x01000007)]:
         item = archive.getinfo('Codex Touch Bar.app/Contents/Info.plist')
         assert item.file_size <= 65536
         actual = plistlib.loads(archive.read(item))
-        for key in ('CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleVersion', 'CFBundleShortVersionString', 'SUPublicEDKey'):
+        for key in ('CFBundleIdentifier', 'CFBundleExecutable', 'CFBundleVersion', 'CFBundleShortVersionString'):
             assert actual[key] == source[key], (arch, key)
+        assert actual['SUPublicEDKey'] == sys.argv[3], (arch, 'SUPublicEDKey')
         assert actual['SUFeedURL'].endswith('/appcast-' + arch + '.xml')
         for key in ('SURequireSignedFeed', 'SUVerifyUpdateBeforeExtraction'):
             assert actual.get(key) is True, (arch, key)

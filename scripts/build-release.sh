@@ -11,11 +11,11 @@ if [[ $# -gt 0 ]]; then
 fi
 VERSION="$(plutil -extract CFBundleShortVersionString raw "$ROOT/Resources/Info.plist")"
 if [[ "$SIGN_UPDATES" == true ]]; then
-    if ! plutil -extract SUFeedURL raw "$ROOT/Resources/Info.plist" >/dev/null 2>&1 ||
-       ! plutil -extract SUPublicEDKey raw "$ROOT/Resources/Info.plist" >/dev/null 2>&1; then
-        echo "Configure the release feed and its public key before signing updates." >&2
-        exit 2
-    fi
+    CODEX_TOUCH_BAR_UPDATE_PUBLIC_KEY="$(bash "$ROOT/scripts/update-public-key.sh")"
+    export CODEX_TOUCH_BAR_UPDATE_PUBLIC_KEY
+elif [[ -n "${CODEX_TOUCH_BAR_UPDATE_PUBLIC_KEY:-}" ]]; then
+    echo "Use --sign-updates to create an update-enabled release." >&2
+    exit 2
 fi
 OUTPUT="$ROOT/release"
 mkdir -p "$OUTPUT"

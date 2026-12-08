@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Official signed builds can check for online updates from the main menu, using separate signed feeds for Intel and Apple silicon.
+
 ## Codex Touch Bar 0.4.6
 
 ### Added
