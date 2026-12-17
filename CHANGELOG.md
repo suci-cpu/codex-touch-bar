@@ -2,13 +2,17 @@
 
 ## Unreleased
 
-### Added
-
-- Official signed builds can check for online updates from the main menu, using separate signed feeds for Intel and Apple silicon.
+## Codex Touch Bar 0.4.8 — 2026-12-17
 
 ### Changed
 
 - Match the 5H Touch Bar quota card to 7D with the local weekday and time and a separate pink countdown line for its own reset.
+
+## Codex Touch Bar 0.4.7
+
+### Added
+
+- Official signed builds can check for online updates from the main menu, using separate signed feeds for Intel and Apple silicon.
 
 ## Codex Touch Bar 0.4.6
 
