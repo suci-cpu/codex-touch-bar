@@ -808,7 +808,7 @@ final class TouchBarPresenterTests: XCTestCase {
         )
 
         XCTAssertEqual(model.primary.label, "5H")
-        XCTAssertEqual(model.primary.resetText, "↻ 03:04")
+        XCTAssertEqual(model.primary.resetText, "↻ 7/12 03:04")
         XCTAssertEqual(model.primary.percentText, "72%")
         XCTAssertEqual(model.primary.progress, 0.72, accuracy: 0.001)
         XCTAssertEqual(model.secondary.label, "7D")
@@ -1483,6 +1483,43 @@ final class TouchBarPresenterTests: XCTestCase {
 
         XCTAssertEqual(opener.urls.map(\.absoluteString), ["codex://threads/thread-id"])
         XCTAssertEqual(messages.last, "Could not open task thread-i.")
+    }
+
+    func testBothQuotaCardsShowTheClockAndTheirOwnResetProgress() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let usage = try UsageSnapshot.from(
+            primary: .init(usedPercent: 81, windowMinutes: 300,
+                           resetsAt: now.addingTimeInterval(9_000).timeIntervalSince1970),
+            secondary: .init(usedPercent: 22, windowMinutes: 10_080,
+                             resetsAt: now.addingTimeInterval(151_200).timeIntervalSince1970),
+            observedAt: now
+        )
+        let clock = "Thu 11:05"
+        let presenter = TouchBarPresenter(bridge: UnavailableBridge(), logger: { _ in })
+        presenter.show(usage)
+        presenter.updateQuotaClock(clock, now: now)
+
+        func card(_ identifier: NSTouchBarItem.Identifier) throws -> RateMetricView {
+            let item = presenter.touchBar(NSTouchBar(), makeItemForIdentifier: identifier) as? NSCustomTouchBarItem
+            return try XCTUnwrap(item?.view as? RateMetricView)
+        }
+        let primary = try card(TouchBarLayout.primaryIdentifier)
+        let weekly = try card(TouchBarLayout.secondaryIdentifier)
+        for (view, percent) in [(primary, "19%"), (weekly, "78%")] {
+            let labels = descendants(of: view).compactMap { $0 as? NSTextField }
+                .filter { !$0.isHidden }
+            XCTAssertTrue(labels.contains { $0.stringValue == clock })
+            XCTAssertTrue(labels.contains { $0.stringValue == percent })
+        }
+        XCTAssertEqual(primary.resetTrackFraction, 0.5)
+        XCTAssertEqual(weekly.resetTrackFraction, 0.25)
+
+        presenter.updateQuotaClock("Thu 13:36", now: now.addingTimeInterval(9_060))
+        XCTAssertEqual(primary.resetTrackFraction, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(weekly.resetTrackFraction), 0)
+        presenter.showUnavailable()
+        XCTAssertNil(primary.resetTrackFraction)
+        XCTAssertNil(weekly.resetTrackFraction)
     }
 
     func testQuotaViewsExposeDistinctAccessibleRefreshButtons() {

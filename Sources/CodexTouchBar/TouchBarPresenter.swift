@@ -195,7 +195,7 @@ struct TouchBarStatusViewModel {
         primary = Self.rateMetric(
             window: status.usage.flatMap { $0.primaryAvailable ? $0.primary : nil },
             label: "5H",
-            includesDate: false,
+            includesDate: true,
             now: now,
             isStale: status.usage?.isStale == true,
             availabilityKnown: status.usage != nil,
@@ -603,7 +603,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
             item.visibilityPriority = identifier == Self.secondaryIdentifier ? .high : .low
             item.view = view
             view.apply(identifier == Self.primaryIdentifier ? statusModel.primary : statusModel.secondary)
-            if identifier == Self.secondaryIdentifier { updateWeeklyQuotaView() }
+            updateQuotaViews()
             return item
         }
         if identifier == Self.sessionIdentifier {
@@ -678,22 +678,31 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
     private func refreshViews() {
         rateViews[Self.primaryIdentifier]?.apply(statusModel.primary)
         rateViews[Self.secondaryIdentifier]?.apply(statusModel.secondary)
-        updateWeeklyQuotaView()
+        updateQuotaViews()
         sessionScrubber?.apply(displayedSessions, focusedSessionID: activeSessionID)
     }
 
     func updateQuotaClock(_ label: String, now: Date) {
         quotaClock = label
         quotaClockDate = now
-        updateWeeklyQuotaView()
+        updateQuotaViews()
     }
 
-    private func updateWeeklyQuotaView() {
-        let fraction = renderedStatus.usage.flatMap { usage in
-            usage.secondaryAvailable ? QuotaTimeDisplay.remainingFraction(until: usage.secondary.resetsAt,
-                windowMinutes: usage.secondary.windowMinutes, now: quotaClockDate) : nil
+    private func updateQuotaViews() {
+        let windows: [(NSTouchBarItem.Identifier, RateWindow?)] = [
+            (Self.primaryIdentifier, renderedStatus.usage.flatMap { $0.primaryAvailable ? $0.primary : nil }),
+            (Self.secondaryIdentifier, renderedStatus.usage.flatMap { $0.secondaryAvailable ? $0.secondary : nil }),
+        ]
+        for (identifier, window) in windows {
+            guard let view = rateViews[identifier] else { continue }
+            let fraction = window.map {
+                QuotaTimeDisplay.remainingFraction(
+                    until: $0.resetsAt, windowMinutes: $0.windowMinutes, now: quotaClockDate
+                )
+            }
+            view.updateClock(quotaClock, remainingFraction: fraction,
+                             showsClock: window != nil || identifier == Self.secondaryIdentifier)
         }
-        rateViews[Self.secondaryIdentifier]?.updateClock(quotaClock, remainingFraction: fraction)
     }
 
     private var isPrimaryAvailable: Bool {
@@ -777,7 +786,7 @@ final class TouchBarPresenter: NSObject, UsagePresenting, ManualRefreshBinding,
 }
 
 @MainActor
-private final class RateMetricView: NSStackView {
+final class RateMetricView: NSStackView {
     private let nameLabel = NSTextField(labelWithString: "")
     private let clockLabel = NSTextField(labelWithString: "")
     private let percentLabel = NSTextField(labelWithString: "")
@@ -840,7 +849,6 @@ private final class RateMetricView: NSStackView {
         let resetHelp = model.resetText.hasPrefix("↻ ") ? "Quota resets " + model.resetText.dropFirst(2) : nil
         toolTip = resetHelp
         setAccessibilityHelp(resetHelp)
-        clockLabel.isHidden = model.label != "7D"
         percentLabel.stringValue = model.percentText
         percentLabel.textColor = model.color.systemColor
         staleLabel.isHidden = !model.isStale
@@ -848,7 +856,10 @@ private final class RateMetricView: NSStackView {
         progress.fillColor = model.color.systemColor
     }
 
-    func updateClock(_ text: String, remainingFraction: Double?) {
+    var resetTrackFraction: Double? { progress.remainingFraction }
+
+    func updateClock(_ text: String, remainingFraction: Double?, showsClock: Bool) {
+        clockLabel.isHidden = !showsClock
         clockLabel.stringValue = text
         clockLabel.setAccessibilityLabel("Local time " + text)
         progress.remainingFraction = remainingFraction
