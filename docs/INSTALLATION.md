@@ -2,10 +2,14 @@
 
 Codex Touch Bar requires macOS 15 or later. Choose **Show Dock Bar** for the screen display or **Show Touch Bar** on a MacBook Pro with a physical Touch Bar. Use the ChatGPT desktop app with Codex and its bundled or installed Codex CLI.
 
-## Install a release
+## Preferred: Homebrew
 
-1. Download the archive and `SHA256SUMS` from [GitHub Releases](https://github.com/suci-cpu/codex-touch-bar/releases). The first release provides an Intel (`x86_64`) archive.
-2. From the download folder, run `shasum -a 256 -c SHA256SUMS`.
+Use the [Homebrew install, migration and upgrade guide](UPDATES.md).
+
+## Manual ZIP installation
+
+1. Download the archive and `SHA256SUMS` from [GitHub Releases](https://github.com/suci-cpu/codex-touch-bar/releases). Choose the ZIP matching your Mac (arm64 or x86_64).
+2. From the download folder, run `shasum -a 256 <downloaded-zip>` and compare it to the matching filename in `SHA256SUMS`.
 3. Extract the archive and move **Codex Touch Bar.app** to Applications. Open it from Finder.
 4. If macOS blocks the ad-hoc-signed, unnotarized app, use **System Settings → Privacy & Security → Open Anyway** after verifying the download. [Apple's first-open instructions](https://support.apple.com/en-us/102445)
 

@@ -21,7 +21,7 @@
 
 需要 macOS 15 或更新版本。屏幕版适用于底部 Dock，实体显示选项适用于带 Touch Bar 的 MacBook Pro。额度和本机会话依赖 Codex Desktop 及其 CLI。首发在 Intel MacBook Pro 上验证，仓库也提供 Apple Silicon 构建配置。
 
-从 [Releases](https://github.com/suci-cpu/codex-touch-bar/releases) 下载 Intel 安装包及校验值，或用 Xcode 和 Swift 6 从源码构建：
+推荐使用 [Homebrew 安装和更新](docs/UPDATES.md)，支持 Intel 和 Apple 芯片。也可从 [Releases](https://github.com/suci-cpu/codex-touch-bar/releases) 下载对应架构的安装包及校验值，或用 Xcode 和 Swift 6 从源码构建：
 
 ```bash
 bash scripts/build-app.sh

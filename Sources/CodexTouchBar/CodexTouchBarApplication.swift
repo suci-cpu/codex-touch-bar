@@ -120,7 +120,6 @@ final class CodexTouchBarApplication {
                 defaults.set(mode.rawValue, forKey: SessionSortMode.preferenceKey)
                 coordinator?.refreshTaskOrder()
             },
-            updater: SparkleApplicationUpdater(),
             agentSettings: agentSettings,
             agentEntries: { [weak coordinator] in
                 let external = await agentDirectory.fetchAgentEntries()

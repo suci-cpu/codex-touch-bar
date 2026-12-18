@@ -20,7 +20,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     private let sortMode: @MainActor () -> SessionSortMode
     private let onSortModeChange: @MainActor (SessionSortMode) -> Void
     private let version: ApplicationVersion
-    private let updater: any ApplicationUpdating
+    private let onUpdateHelp: @MainActor () -> Void
     private let agentSettings: AgentMenuSettings
     private let agentEntries: @MainActor () async -> [AgentMenuEntry]
     private let onAgentSettingsChange: @MainActor () -> Void
@@ -43,7 +43,11 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         sortMode: @escaping @MainActor () -> SessionSortMode = { .runningFirst },
         onSortModeChange: @escaping @MainActor (SessionSortMode) -> Void = { _ in },
         version: ApplicationVersion = .current,
-        updater: any ApplicationUpdating = NoopApplicationUpdater(),
+        onUpdateHelp: @escaping @MainActor () -> Void = {
+            if let url = URL(string: "https://github.com/suci-cpu/codex-touch-bar/blob/main/docs/UPDATES.md") {
+                NSWorkspace.shared.open(url)
+            }
+        },
         agentSettings: AgentMenuSettings = AgentMenuSettings(),
         agentEntries: @escaping @MainActor () async -> [AgentMenuEntry] = {
             [.init(providerID: "codex", observedAt: nil)]
@@ -62,7 +66,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         self.sortMode = sortMode
         self.onSortModeChange = onSortModeChange
         self.version = version
-        self.updater = updater
+        self.onUpdateHelp = onUpdateHelp
         self.agentSettings = agentSettings
         self.agentEntries = agentEntries
         self.onAgentSettingsChange = onAgentSettingsChange
@@ -72,7 +76,6 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
 
     func start() {
         guard statusItem == nil else { return }
-        updater.start()
         let item = statusBar.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
             let image = StatusSymbol.makeImage()
@@ -92,12 +95,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
         let versionItem = NSMenuItem(title: target.version.displayText, action: nil, keyEquivalent: "")
         versionItem.isEnabled = false
         menu.addItem(versionItem)
-        if target.updater.hasUpdateFeed {
-            menu.addItem(
-                withTitle: "Check for Updates…",
-                action: #selector(checkForUpdates), keyEquivalent: ""
-            )
-        }
+        menu.addItem(withTitle: "Homebrew Update Guide…", action: #selector(showUpdateHelp), keyEquivalent: "")
         menu.addItem(.separator())
         let touch = menu.addItem(withTitle: "Show Touch Bar", action: #selector(showTouchBar), keyEquivalent: "")
         touch.state = target.touchEnabled() ? .on : .off
@@ -162,10 +160,7 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
     @objc private func showTouchBar() { onShow() }
     @objc private func showDockBar() { onToggleDock() }
     @objc private func quit() { onQuit() }
-    @objc private func checkForUpdates() {
-        guard updater.canCheckForUpdates else { return }
-        updater.checkForUpdates()
-    }
+    @objc private func showUpdateHelp() { onUpdateHelp() }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         if menuItem.action == #selector(showTouchBar) {
@@ -173,7 +168,6 @@ final class ApplicationMenuController: NSObject, ApplicationMenuManaging, NSMenu
             return hasTouch()
         }
         if menuItem.action == #selector(showDockBar) { menuItem.state = dockEnabled() ? .on : .off }
-        if menuItem.action == #selector(checkForUpdates) { return updater.canCheckForUpdates }
         return menuItem.action != nil
     }
 

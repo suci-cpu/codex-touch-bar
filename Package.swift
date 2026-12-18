@@ -11,17 +11,13 @@ let package = Package(
         .executable(name: "CodexTouchBar", targets: ["CodexTouchBar"]),
         .library(name: "AgentStatusCore", targets: ["AgentStatusCore"])
     ],
-    dependencies: [
-        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.9.6")
-    ],
     targets: [
         .target(name: "AgentStatusCore"),
         .executableTarget(
             name: "CodexTouchBar",
-            dependencies: ["AgentStatusCore", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["AgentStatusCore"],
             linkerSettings: [
-                .linkedLibrary("sqlite3"),
-                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
+                .linkedLibrary("sqlite3")
             ]
         ),
         .testTarget(

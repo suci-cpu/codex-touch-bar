@@ -21,7 +21,7 @@ A native macOS monitor for Codex sessions beside the bottom Dock or on a physica
 
 Use macOS 15 or later. The physical display option requires a Touch Bar MacBook Pro. Quota and local activity use Codex Desktop and its CLI. The first release is verified on an Intel MacBook Pro. The repository includes an Apple Silicon build configuration.
 
-Download the Intel ZIP and its checksum from [Releases](https://github.com/suci-cpu/codex-touch-bar/releases), or build from source with Xcode and Swift 6:
+Use [Homebrew to install and upgrade](docs/UPDATES.md) on Intel or Apple silicon, download the matching ZIP and checksum from [Releases](https://github.com/suci-cpu/codex-touch-bar/releases), or build from source with Xcode and Swift 6:
 
 ```bash
 bash scripts/build-app.sh

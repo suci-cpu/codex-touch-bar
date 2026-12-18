@@ -48,14 +48,8 @@ jobs:
               installed = plistlib.loads((app / "Info.plist").read_bytes())
               assert installed["CFBundleIdentifier"] == metadata["CFBundleIdentifier"]
               assert installed["CFBundleDisplayName"] == "Codex Touch Bar"
-              assert installed.get("SUPublicEDKey") == metadata.get("SUPublicEDKey")
-              if "SUFeedURL" in metadata:
-                  assert installed["SUFeedURL"].endswith(f"/appcast-{architecture}.xml")
-              else:
-                  assert "SUFeedURL" not in installed
-              assert installed["SURequireSignedFeed"] is True
-              assert installed["SUVerifyUpdateBeforeExtraction"] is True
-              assert (app / "Frameworks/Sparkle.framework/Sparkle").is_file()
+              assert not any(k.startswith("SU") for k in installed)
+              assert not (app / "Frameworks/Sparkle.framework").exists()
               version_result = subprocess.run(
                   [str(app / "MacOS/CodexTouchBar"), "--version"],
                   capture_output=True, text=True, check=True, timeout=10,

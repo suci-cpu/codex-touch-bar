@@ -16,13 +16,9 @@ Codex Touch Bar is a local helper. It reads bounded local Codex status/session m
 
 Custom Agent status files are local inputs: each JSON document is limited to 1 MiB. The reader pins its directory and file descriptors, rejects symlinks and non-regular files, and isolates invalid documents. Provider URLs are opened only after a task tap; install integrations you trust.
 
-Application update checks are user-initiated HTTPS requests to the configured
-release feed. Sparkle validates Ed25519 signatures on the feed and update archive;
-archive verification before extraction is enabled. Feed-signature failures do not
-expire into an unsigned fallback. The application includes only the public key;
-the publisher keeps the private signing seed outside the source tree.
-
-Background update checking, automatic installation, and system profiling are off
-by default. Update requests do not include project files, prompts, responses, or
-task identifiers. A compromised or damaged update must fail validation rather
-than replace the installed application.
+Homebrew handles application updates outside the running app. The cask pins a
+SHA-256 digest per architecture and downloads version-specific archives over
+HTTPS. This detects corruption or an archive changed independently of the tap;
+it does not protect against compromise of the repository publishing both. Only
+trust the intended cask. Homebrew verification and ad-hoc bundle signing do not
+replace Apple's Gatekeeper or notarization.

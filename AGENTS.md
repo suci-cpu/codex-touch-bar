@@ -32,9 +32,8 @@ available facts.
 - Full-width mode opens at startup, after wake, and through the application menu.
   In Control Strip mode, open only from the tray or application menu. Background
   refresh, activation, approvals, and expiry checks must never open the UI.
-- Application updates use Sparkle with signed feeds and archives. Keep update
-  checks separate from status polling; defaults must require a user-initiated
-  check and installation. Never commit private update-signing seeds.
+- Homebrew manages installation and updates. Pin both architecture checksums in the
+  versioned cask; do not implement an in-app installer or launch brew from the app.
 
 ## Scope and authorization
 
@@ -61,4 +60,4 @@ require diff, link, and instruction-consistency checks. Stop after the applicabl
 checks pass unless new changes or failures justify more testing.
 
 Read [approval integration](docs/APPROVAL-INTEGRATION.md) when changing that path,
-and [application updates](docs/UPDATES.md) before changing feeds or signing keys.
+and [application updates](docs/UPDATES.md) before changing distribution.

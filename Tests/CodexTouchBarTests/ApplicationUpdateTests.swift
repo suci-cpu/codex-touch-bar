@@ -16,17 +16,6 @@ final class ApplicationUpdateTests: XCTestCase {
         XCTAssertNil(ApplicationVersion(info: ["CFBundleVersion": "  "]).build)
     }
 
-    func testUpdateConfigurationRequiresHTTPSAndAnEd25519PublicKey() {
-        let key = Data(repeating: 1, count: 32).base64EncodedString()
-        let good: [String: Any] = ["SUFeedURL": "https://example.com/appcast.xml", "SUPublicEDKey": key]
-        XCTAssertNotNil(ApplicationUpdateConfiguration(info: good))
-        for url in ["http://example.com/feed.xml", "file:///tmp/feed.xml", "https://user:password@example.com/feed.xml"] {
-            XCTAssertNil(ApplicationUpdateConfiguration(info: ["SUFeedURL": url, "SUPublicEDKey": key]))
-        }
-        XCTAssertNil(ApplicationUpdateConfiguration(info: ["SUFeedURL": "https://example.com/feed.xml"]))
-        XCTAssertNil(ApplicationUpdateConfiguration(info: ["SUFeedURL": "https://example.com/feed.xml", "SUPublicEDKey": "invalid"]))
-    }
-
     func testClientInitializationUsesTheSuppliedVersionAndEscapesJSON() throws {
         let version = "0.2.0\"test"
         let data = CodexAppServerClient.makeInitializeRequest(version: version)

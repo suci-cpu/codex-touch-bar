@@ -64,14 +64,14 @@ final class ApplicationMenuControllerTests: XCTestCase {
         let controller = ApplicationMenuController(
             onShow: { showCount += 1 },
             onQuit: { quitCount += 1 },
-            version: .init(info: ["CFBundleName": "Codex Touch Bar", "CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "4"])
+            version: .init(info: ["CFBundleName": "Codex Touch Bar", "CFBundleShortVersionString": "0.2.0", "CFBundleVersion": "4"]), onUpdateHelp: {}
         )
 
         let menu = ApplicationMenuController.makeMenu(target: controller)
 
         XCTAssertEqual(
             menu.items.filter { !$0.isSeparatorItem }.map(\.title),
-            ["Codex Touch Bar 0.2.0 (4)", "Show Touch Bar", "Show Dock Bar", "Agents", "Task order", "自动继续", "Quit Codex Touch Bar"]
+            ["Codex Touch Bar 0.2.0 (4)", "Homebrew Update Guide…", "Show Touch Bar", "Show Dock Bar", "Agents", "Task order", "自动继续", "Quit Codex Touch Bar"]
         )
         XCTAssertEqual(menu.items.last?.keyEquivalent, "q")
         XCTAssertTrue(menu.items.allSatisfy { $0.isSeparatorItem || $0.submenu != nil || $0.target === controller })
@@ -119,21 +119,15 @@ final class ApplicationMenuControllerTests: XCTestCase {
         XCTAssertTrue(restored.isEnabled(.ordinary))
     }
 
-    func testUpdateMenuTracksAvailabilityAndDoesNotDispatchWhileBusy() throws {
-        let updater = MenuUpdaterSpy()
-        let controller = ApplicationMenuController(onShow: {}, updater: updater)
+    func testHomebrewGuideRunsOnlyWhenSelected() throws {
+        var opens = 0
+        let controller = ApplicationMenuController(onShow: {}, onUpdateHelp: { opens += 1 })
         let menu = ApplicationMenuController.makeMenu(target: controller)
-        let check = try XCTUnwrap(menu.items.first { $0.title == "Check for Updates…" })
-        XCTAssertFalse(controller.validateMenuItem(check))
-        NSApplication.shared.sendAction(check.action!, to: check.target, from: check)
-        XCTAssertEqual(updater.checkCount, 0)
-
-        updater.canCheckForUpdates = true
-        XCTAssertTrue(controller.validateMenuItem(check))
-        NSApplication.shared.sendAction(check.action!, to: check.target, from: check)
-        XCTAssertEqual(updater.checkCount, 1)
-        XCTAssertFalse(controller.validateMenuItem(check))
-        XCTAssertFalse(controller.validateMenuItem(menu.items[0]))
+        let guide = try XCTUnwrap(menu.item(withTitle: "Homebrew Update Guide…"))
+        XCTAssertTrue(controller.validateMenuItem(guide))
+        XCTAssertEqual(opens, 0)
+        NSApplication.shared.sendAction(guide.action!, to: guide.target, from: guide)
+        XCTAssertEqual(opens, 1)
     }
 
     func testTaskOrderMenuUpdatesPreferenceAndSelection() throws {
@@ -157,12 +151,4 @@ final class ApplicationMenuControllerTests: XCTestCase {
         controller.menuWillOpen(submenu)
         XCTAssertEqual(submenu.items.map(\.state), [.off, .on, .off])
     }
-}
-
-@MainActor
-private final class MenuUpdaterSpy: ApplicationUpdating {
-    var canCheckForUpdates = false
-    var checkCount = 0
-    func start() {}
-    func checkForUpdates() { checkCount += 1; canCheckForUpdates = false }
 }

@@ -1,53 +1,34 @@
-# Updates and release packaging
+# Homebrew installation and updates
 
-Download updates for Codex Touch Bar from [GitHub Releases](https://github.com/suci-cpu/codex-touch-bar/releases). Quit the running application before replacing the bundle in Applications. Verify the checksum as described in [Installation](INSTALLATION.md).
+From 0.4.8, Homebrew manages the application. The app's **Homebrew Update Guide…** menu opens this page; it does not run commands, check for updates in the background, or install software. No Sparkle update key is required.
 
-Existing manual builds (including 0.4.6) need one manual installation of the
-first update-enabled release. After that, use **Check for Updates…** near the
-top of the menu. Sparkle checks the signed release feed for this Mac's
-architecture, shows the update, and installs only after you confirm. No
-background checks, unattended installs, or system profiling are enabled.
+## First install (macOS 15 or newer)
 
-The public bundle identifier is `io.github.suci-cpu.CodexTouchBar`. Its preferences and application support are scoped to this identity.
-
-## Prepare a release
-
-Run `swift test` and `bash scripts/build-app.sh`, then verify the staged bundle with `bash scripts/verify-app.sh`. `bash scripts/build-release.sh` builds both architectures and places the ZIPs and `SHA256SUMS` in `release/`. Upload the archives that have been verified for the release. A [GitHub Actions example](../scripts/examples/ci.yml) is available for adding CI in a repository with workflow permissions.
-
-## Publish an update-enabled release
-
-Use the project-specific release-signing key in the signing Mac's Keychain.
-Creating a new key is a one-time operation, not a step to repeat for each
-release. Keep a secure maintainer backup; never commit or upload the private
-seed. The unattended build environment does not need the production private
-key. The Sparkle tools are part of the pinned dependency:
-
-```bash
-swift build -c release
-.build/artifacts/sparkle/Sparkle/bin/generate_keys --account io.github.suci-cpu.CodexTouchBar.updates
-bash scripts/build-release.sh --sign-updates
+```sh
+brew tap suci-cpu/tools https://github.com/suci-cpu/codex-touch-bar.git
+# Homebrew 6+: trust only this cask after reviewing Casks/codex-touch-bar.rb in the tap.
+brew trust --cask suci-cpu/tools/codex-touch-bar
+brew install --cask suci-cpu/tools/codex-touch-bar
 ```
 
-The signed build reads the public half from the signing identity, embeds
-it and the project HTTPS feed in both staged app bundles, and signs both
-archives and their architecture-specific feeds. A checked-in public key, if
-present, must match the signing identity. Use the same key for subsequent
-releases and increase both the user-visible version and the build number.
+On versions without the `trust` command, omit that line. The explicit tap URL is required because this repository is not named `homebrew-tools`. Homebrew selects the Intel or Apple silicon ZIP and verifies its SHA-256 before installation. The app is ad-hoc signed, not notarized; macOS's first-open checks still apply.
 
-Upload **both ZIPs**, `appcast-arm64.xml`, `appcast-x86_64.xml`, and
-`SHA256SUMS` to a **draft** GitHub release for the matching version tag.
-Verify the files before publishing it as the latest stable release. The
-public feed URLs are
-`https://github.com/suci-cpu/codex-touch-bar/releases/latest/download/appcast-arm64.xml`
-and
-`https://github.com/suci-cpu/codex-touch-bar/releases/latest/download/appcast-x86_64.xml`.
-Do not edit a generated appcast or replace a ZIP without re-signing. A
-later stable release marked latest must carry both feeds; a draft or
-prerelease does not become the public update channel.
+**Migrating from a manually installed copy (including 0.4.7):** Quit Codex Touch Bar from its menu. Move the old application bundle from Applications (or your previous install location) to a backup folder. Don't delete its application data or preferences. Then run the install commands above and open the newly installed app. Check the version in its menu. If necessary, reselect it in Login Items. An old app's update button cannot migrate it to Homebrew. Don't use `--force` to overwrite your only working copy.
 
-For tests, keep disposable signing keys and app identifiers separate from
-production. Run `python3 scripts/test-update-config.py` for portable bundle
-configuration checks and `python3 scripts/test-updater.py` on a logged-in Mac
-for upgrade, current version, downgrade, and tamper cases.
-[GitHub latest asset links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) ·
-[Sparkle publishing](https://sparkle-project.org/documentation/publishing/)
+## Upgrade
+
+Quit the running app, then run:
+
+```sh
+brew update
+brew upgrade --cask suci-cpu/tools/codex-touch-bar
+open -a 'Codex Touch Bar'
+```
+
+You can preview available upgrades with `brew outdated --cask suci-cpu/tools/codex-touch-bar`. This is a versioned cask: reinstalling the same version is not an update. Use `brew uninstall --cask suci-cpu/tools/codex-touch-bar` to remove the app without removing your settings.
+
+## Publishing a new version
+
+Set the version and build in `Resources/Info.plist`. Build with `bash scripts/build-release.sh`. Use the two verified ZIP files that will **actually be uploaded**. Run `python3 scripts/update-cask.py` to pin their SHA-256 digests, review the changes, and check with `python3 scripts/update-cask.py --check`. The git tag and cask URL must match (for example, `v0.4.8`). Publish those exact ZIPs and `SHA256SUMS` under a fresh tag; do not overwrite assets under old tags. Ensure both download URLs work and match the cask hashes before publishing the updated cask on the default branch. Never use `sha256 :no_check`.
+
+Keep the GitHub “Latest” link pointing at the previous signed-feed release while old clients rely on it. Releases without feeds should be published without marking them latest. Homebrew uses a version-specific URL, not the latest release redirect.

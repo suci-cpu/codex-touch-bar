@@ -2,10 +2,11 @@
 
 ## Unreleased
 
-## Codex Touch Bar 0.4.8 — 2026-12-17
+## Codex Touch Bar 0.4.8 — 2026-12-18
 
 ### Changed
 
+- Install and upgrade with a Homebrew cask on Intel and Apple silicon. The menu opens the guide without installing anything. Manually installed copies require a one-time migration.
 - Match the 5H Touch Bar quota card to 7D with the local weekday and time and a separate pink countdown line for its own reset.
 
 ## Codex Touch Bar 0.4.7
